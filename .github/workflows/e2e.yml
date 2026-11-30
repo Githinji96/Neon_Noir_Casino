@@ -14,40 +14,40 @@ on:
           - main
         default: dev
 
-      spec:
-        description: 'Spec file to run (leave blank / select "all" to run all)'
-        required: false
+      suite:
+        description: 'Select All Suites or an individual test suite'
+        required: true
         type: choice
         options:
           - all
-          - accessibility.spec.ts
-          - auth.spec.ts
-          - deposit-withdraw.spec.ts
+          - registration.spec.ts
           - footer-legal.spec.ts
           - home.spec.ts
           - jackpots.spec.ts
-          - liveTables.spec.ts
           - navigation.spec.ts
-          - notifications.spec.ts
-          - registration.spec.ts
           - responsiveness.spec.ts
+          - vip.spec.ts
+          - accessibility.spec.ts
+          - auth.spec.ts
+          - deposit-withdraw.spec.ts
+          - notifications.spec.ts
           - settings.spec.ts
           - slot-betting.spec.ts
           - slot.spec.ts
-          - vip.spec.ts
+          - liveTables.spec.ts
         default: all
 
       project:
-        description: 'Playwright project (desktop | laptop | tablet | mobile | chromium-auth | live-tables | registration | all)'
-        required: false
+        description: 'Select Playwright project/device'
+        required: true
         type: choice
         options:
           - all
+          - chromium-auth
           - desktop
           - laptop
           - tablet
           - mobile
-          - chromium-auth
           - live-tables
           - registration
         default: all
@@ -58,39 +58,55 @@ jobs:
     timeout-minutes: 80
 
     env:
+      # Supabase configuration
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
+      # Test credentials
       TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
       TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
 
+      # Playwright configuration
       BROWSER_CHANNEL: ''
       BASE_URL: 'http://localhost:4173'
       CI: 'true'
 
     steps:
+      # Checkout selected branch
       - name: Checkout selected branch
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.branch }}
 
-      - name: Display selected branch
+      # Display execution configuration
+      - name: Display test configuration
         run: |
-          echo "Running Playwright tests on branch: ${{ inputs.branch }}"
+          echo "=================================="
+          echo "PLAYWRIGHT E2E TEST EXECUTION"
+          echo "=================================="
+          echo "Branch: ${{ inputs.branch }}"
+          echo "Suite: ${{ inputs.suite }}"
+          echo "Project: ${{ inputs.project }}"
+          echo "=================================="
           git branch --show-current
+          git log -1 --oneline
 
+      # Setup Node
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
+      # Install dependencies
       - name: Install dependencies
         run: npm ci
 
+      # Build application
       - name: Build app for preview
         run: npm run build
 
+      # Verify Supabase configuration
       - name: Verify built app contains Supabase config
         run: |
           if grep -r "supabase.co" dist/ --include="*.js" -l | head -1 > /dev/null 2>&1; then
@@ -100,44 +116,54 @@ jobs:
             echo "Check VITE_SUPABASE_URL secret."
           fi
 
+      # Install Chromium
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
 
+      # Execute selected test suite and project
       - name: Run Playwright tests
         env:
-          SPEC: ${{ inputs.spec }}
+          SUITE: ${{ inputs.suite }}
           PROJECT: ${{ inputs.project }}
         run: |
           ARGS=()
 
-          if [ "$SPEC" != "all" ]; then
-            SPEC_PATH=$(find . -type f -name "$SPEC" \
+          # Select all suites or one individual suite
+          if [ "$SUITE" != "all" ]; then
+            SPEC_PATH=$(find . -type f -name "$SUITE" \
               -not -path "./node_modules/*" \
               -not -path "./.git/*" \
               | head -n 1)
+
             if [ -z "$SPEC_PATH" ]; then
-              echo "ERROR: Spec file '$SPEC' was not found."
+              echo "ERROR: Test suite $SUITE was not found."
               exit 1
             fi
+
             ARGS+=("$SPEC_PATH")
           fi
 
+          # Select all projects or one individual project
           if [ "$PROJECT" != "all" ]; then
             ARGS+=("--project=$PROJECT")
           fi
 
           echo "=================================="
           echo "EXECUTING PLAYWRIGHT TESTS"
-          echo "Spec:    ${SPEC}"
-          echo "Project: ${PROJECT}"
+          echo "Suite: $SUITE"
+          echo "Project: $PROJECT"
           echo "=================================="
 
           npx playwright test "${ARGS[@]}"
 
+      # Upload reports even when tests fail
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playwright-report-${{ inputs.branch }}
-          path: playwright-report/
+          name: playwright-report-${{ inputs.branch }}-${{ inputs.suite }}-${{ inputs.project }}
+          path: |
+            playwright-report/
+            test-results/
           retention-days: 14
+          if-no-files-found: ignore
