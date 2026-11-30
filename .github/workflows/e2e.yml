@@ -15,10 +15,27 @@ on:
         default: dev
 
       spec:
-        description: 'Spec file to run (leave blank to run all)'
+        description: 'Spec file to run (leave blank / select "all" to run all)'
         required: false
-        type: string
-        default: ''
+        type: choice
+        options:
+          - all
+          - accessibility.spec.ts
+          - auth.spec.ts
+          - deposit-withdraw.spec.ts
+          - footer-legal.spec.ts
+          - home.spec.ts
+          - jackpots.spec.ts
+          - liveTables.spec.ts
+          - navigation.spec.ts
+          - notifications.spec.ts
+          - registration.spec.ts
+          - responsiveness.spec.ts
+          - settings.spec.ts
+          - slot-betting.spec.ts
+          - slot.spec.ts
+          - vip.spec.ts
+        default: all
 
       project:
         description: 'Playwright project (desktop | laptop | tablet | mobile | chromium-auth | live-tables | registration | all)'
@@ -93,13 +110,27 @@ jobs:
         run: |
           ARGS=()
 
-          if [ -n "$SPEC" ]; then
-            ARGS+=("$SPEC")
+          if [ "$SPEC" != "all" ]; then
+            SPEC_PATH=$(find . -type f -name "$SPEC" \
+              -not -path "./node_modules/*" \
+              -not -path "./.git/*" \
+              | head -n 1)
+            if [ -z "$SPEC_PATH" ]; then
+              echo "ERROR: Spec file '$SPEC' was not found."
+              exit 1
+            fi
+            ARGS+=("$SPEC_PATH")
           fi
 
           if [ "$PROJECT" != "all" ]; then
             ARGS+=("--project=$PROJECT")
           fi
+
+          echo "=================================="
+          echo "EXECUTING PLAYWRIGHT TESTS"
+          echo "Spec:    ${SPEC}"
+          echo "Project: ${PROJECT}"
+          echo "=================================="
 
           npx playwright test "${ARGS[@]}"
 
