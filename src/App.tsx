@@ -1,5 +1,6 @@
 import { useEffect, useState, Component, type ReactNode, lazy, Suspense, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, Outlet } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import CasinoLobby from './pages/CasinoLobby';
 import { useAuthStore } from './store/authStore';
 import { useAdminStore } from './store/adminStore';
@@ -226,11 +227,17 @@ function AppRoutes() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <BrowserRouter>
-        <ScrollToTop />
-        <MusicManager />
-        <AppRoutes />
-      </BrowserRouter>
+      {/* reducedMotion="user" makes Framer Motion respect prefers-reduced-motion.
+          In Playwright tests we call page.emulateMedia({ reducedMotion: 'reduce' })
+          which triggers this, stopping all infinite animations (reel glow, SPIN
+          button pulse) that would otherwise flood paint events and hang locators. */}
+      <MotionConfig reducedMotion="user">
+        <BrowserRouter>
+          <ScrollToTop />
+          <MusicManager />
+          <AppRoutes />
+        </BrowserRouter>
+      </MotionConfig>
     </ErrorBoundary>
   );
 }

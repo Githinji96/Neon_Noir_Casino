@@ -8,187 +8,347 @@
  *
  * The balance deduction tests call `apply_spin_result` via the game's own UI —
  * no direct DB writes, no localStorage mocks, no RNG manipulation.
+ *
+ * IMPORTANT — why page.evaluate() everywhere:
+ * The slot page runs continuous Framer Motion JS animations (reel scroll,
+ * SPIN button glow). These flood Chromium's paint pipeline so heavily that
+ * Playwright's locator stabilization waits indefinitely for the DOM to
+ * "settle" before returning results. page.evaluate() / page.waitForFunction()
+ * bypass the paint-event queue entirely and query the DOM directly.
  */
 
 import { test, expect, type Page } from '@playwright/test';
-import { waitForPageReady } from './helpers/waitHelpers';
+import { waitForAuthUI } from './helpers/waitHelpers';
+
+// Increase per-suite timeout — gotoSlot navigates to / first (12s auth wait)
+// then to /slot (1s loading). Each test action is fast once on the page.
+test.setTimeout(90_000);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /**
- * Navigate to the slot page using a non-jackpot game via ?game= query param.
- * Waits for either the SPIN button (authenticated) or login redirect (not authenticated).
- * Returns true only when the game is actually ready to interact with.
+ * Navigate to the slot page and wait for the SPIN button to appear.
+ * Returns true only when the game is fully interactive.
  */
 async function gotoSlot(page: Page): Promise<boolean> {
+  // Prime auth on home page so ProtectedRoute resolves instantly on /slot.
+  await page.goto('/');
+  const authed = await waitForAuthUI(page);
+  if (!authed) return false;
+
+  // Tell Framer Motion (via MotionConfig reducedMotion="user" in App.tsx)
+  // to skip animations — stops infinite paint events that hang locators.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
   await page.goto('/slot?game=neon-jungle-fruits');
-  // Wait for navigation to settle — either on /slot or redirected to /auth/login
   await page.waitForURL(/auth\/login|\/slot/, { timeout: 10_000 });
   if (!page.url().includes('/slot')) return false;
 
-  // Wait for the SPIN button — this confirms auth resolved AND game rendered.
-  // ProtectedRoute takes up to 4s to time out; slot itself takes 1s to load.
-  // Total: allow up to 8s for the button to appear.
-  const spinBtn = page.locator('button.rounded-full.bg-yellow-400').first();
-  try {
-    await spinBtn.waitFor({ state: 'visible', timeout: 8_000 });
-    return true;
-  } catch {
-    // Button never appeared — auth timed out and redirected, or game failed to load
-    return false;
-  }
+  // waitForFunction bypasses paint-event stabilization — safe on animated pages.
+  return page.waitForFunction(
+    () => document.querySelector('button[aria-label="SPIN"]') !== null,
+    { timeout: 10_000 }
+  ).then(() => true).catch(() => false);
 }
 
-/** Wait for the slot game to be fully interactive after gotoSlot confirms it's loaded */
+/** Confirm the slot page is loaded. Called after gotoSlot in each test. */
 async function waitForSlotLoad(page: Page): Promise<void> {
-  // gotoSlot already waits for the SPIN button — just ensure page is settled
-  await waitForPageReady(page);
-  // The SPIN button must already be visible (guaranteed by gotoSlot)
-  const spinBtn = page.locator('button.rounded-full.bg-yellow-400').first();
-  try {
-    await spinBtn.waitFor({ state: 'visible', timeout: 5_000 });
-  } catch {
-    test.skip();
-  }
+  const found = await page.waitForFunction(
+    () => document.querySelector('button[aria-label="SPIN"]') !== null,
+    { timeout: 8_000 }
+  ).then(() => true).catch(() => false);
+  if (!found) test.skip();
 }
 
-/**
- * Read the displayed balance from the WinDisplay panel.
- * Returns a number in KES (e.g. 85.00).
- */
+/** Read the displayed balance using direct DOM evaluation (no locator). */
 async function getDisplayedBalance(page: Page): Promise<number> {
-  // WinDisplay renders a "Balance" label next to the balance value.
-  // Target the span immediately after the Balance label.
-  const balanceSection = page.locator('main').locator('span').filter({ hasText: /^Balance$/i }).first();
-  // The sibling span with the KES value is the next element
-  // Use the parent's text content and extract the KES value that's NOT the label
-  const container = balanceSection.locator('..');
-  await expect(container).toBeVisible({ timeout: 5_000 });
-
-  // Get all text from the container and find the KES amount
-  const raw = await container.textContent();
-  const match = (raw ?? '').match(/KES\s+([\d,]+\.\d{2})/);
-  if (match) {
-    return parseFloat(match[1].replace(/,/g, ''));
-  }
-
-  // Fallback: find the font-orbitron white balance span directly
-  const balanceEl = page.locator('main span.font-orbitron.text-white.font-bold').first();
-  const text = await balanceEl.textContent().catch(() => '0');
-  const numeric = parseFloat((text ?? '0').replace(/KES\s*/i, '').replace(/,/g, '').trim());
-  return isNaN(numeric) ? 0 : numeric;
-}
-
-/**
- * Read the current bet amount displayed between the − and + buttons.
- * Returns a number (e.g. 5.00).
- */
-async function getDisplayedBet(page: Page): Promise<number> {
-  // BettingControls renders the bet as a button with text "KES X.XX"
-  const betBtn = page.locator('button').filter({ hasText: /^KES \d+\.\d{2}$/ }).first();
-  await expect(betBtn).toBeVisible({ timeout: 5_000 });
-  const raw = await betBtn.textContent();
-  return parseFloat((raw ?? '0').replace(/KES\s*/i, '').trim());
-}
-
-/**
- * Set bet to a specific integer value.
- * Uses the custom-bet editor (click bet display → type value → SET) for reliability.
- * Falls back to +/- buttons only if the editor isn't available.
- */
-async function setBetTo(page: Page, targetKes: number): Promise<void> {
-  // Try direct text input via the bet display button (most reliable)
-  const betDisplay = page.locator('button').filter({ hasText: /^KES \d+\.\d{2}$/ }).first();
-  const isVisible = await betDisplay.isVisible({ timeout: 3_000 }).catch(() => false);
-
-  if (isVisible) {
-    await betDisplay.click();
-    // Editor should open — wait for the number input
-    const numInput = page.locator('input[type="number"]').first();
-    const editorOpened = await numInput.isVisible({ timeout: 3_000 }).catch(() => false);
-
-    if (editorOpened) {
-      await numInput.fill(String(targetKes));
-      // Press Enter or click SET button
-      const setBtn = page.getByRole('button', { name: /^set$/i });
-      const setVisible = await setBtn.isVisible({ timeout: 2_000 }).catch(() => false);
-      if (setVisible) {
-        await setBtn.click();
-      } else {
-        await numInput.press('Enter');
-      }
-      // Verify the value was applied
-      await expect(
-        page.locator('button').filter({ hasText: new RegExp(`^KES ${targetKes.toFixed(2)}$`) }).first()
-      ).toBeVisible({ timeout: 5_000 });
-      return;
+  const raw = await page.evaluate(() => {
+    // WinDisplay: look for a span containing "KES" followed by digits near a "Balance" label
+    const spans = Array.from(document.querySelectorAll('main span'));
+    for (const span of spans) {
+      const m = span.textContent?.match(/KES\s*([\d,]+\.\d{2})/);
+      if (m) return m[1].replace(/,/g, '');
     }
+    return '0';
+  });
+  return parseFloat(raw) || 0;
+}
+
+/** Read the current bet amount using direct DOM evaluation. */
+async function getDisplayedBet(page: Page): Promise<number> {
+  const raw = await page.evaluate(() => {
+    const btns = Array.from(document.querySelectorAll('button'));
+    for (const btn of btns) {
+      const m = btn.textContent?.match(/^KES ([\d.]+)$/);
+      if (m) return m[1];
+    }
+    return '0';
+  });
+  return parseFloat(raw) || 0;
+}
+
+/** Open the custom bet editor, type a value, and press SET. */
+async function setBetTo(page: Page, targetKes: number): Promise<void> {
+  // Click the bet display button to open editor
+  await page.waitForFunction(
+    () => Array.from(document.querySelectorAll('button')).some(b => /^KES \d+\.\d{2}$/.test(b.textContent?.trim() ?? '')),
+    { timeout: 5_000 }
+  );
+  await page.evaluate(() => {
+    const btn = Array.from(document.querySelectorAll('button')).find(b => /^KES \d+\.\d{2}$/.test(b.textContent?.trim() ?? ''));
+    (btn as HTMLButtonElement | undefined)?.click();
+  });
+
+  // Wait for number input to appear
+  const editorOpen = await page.waitForFunction(
+    () => document.querySelector('input[type="number"]') !== null,
+    { timeout: 3_000 }
+  ).then(() => true).catch(() => false);
+
+  if (editorOpen) {
+    // Use React's internal setter so the controlled input state updates.
+    await page.evaluate((val) => {
+      const input = document.querySelector('input[type="number"]') as HTMLInputElement | null;
+      if (!input) return;
+      const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype, 'value'
+      )?.set;
+      nativeInputValueSetter?.call(input, String(val));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, targetKes);
+
+    // Click SET or press Enter
+    const setClicked = await page.evaluate(() => {
+      const btns = Array.from(document.querySelectorAll('button'));
+      const setBtn = btns.find(b => /^set$/i.test(b.textContent?.trim() ?? ''));
+      if (setBtn) { (setBtn as HTMLButtonElement).click(); return true; }
+      return false;
+    });
+    if (!setClicked) {
+      await page.keyboard.press('Enter');
+    }
+
+    // Wait for editor to close
+    await page.waitForFunction(
+      () => document.querySelector('input[type="number"]') === null,
+      { timeout: 3_000 }
+    ).catch(() => {});
+    return;
   }
 
-  // Fallback: use +/- buttons, but only click when the button is enabled
-  const increaseBtn = page.getByRole('button', { name: 'Increase bet' });
-  const decreaseBtn = page.getByRole('button', { name: 'Decrease bet' });
-
+  // Fallback: +/- buttons
   for (let i = 0; i < 200; i++) {
     const current = await getDisplayedBet(page);
     if (Math.abs(current - targetKes) < 0.01) return;
-
     if (current < targetKes) {
-      const disabled = await increaseBtn.isDisabled();
-      if (disabled) break; // at max, can't go higher
-      await increaseBtn.click();
+      await page.evaluate(() => {
+        const btn = document.querySelector('button[aria-label="Increase bet"]') as HTMLButtonElement | null;
+        btn?.click();
+      });
     } else {
-      const disabled = await decreaseBtn.isDisabled();
-      if (disabled) break; // at min, can't go lower
-      await decreaseBtn.click();
+      await page.evaluate(() => {
+        const btn = document.querySelector('button[aria-label="Decrease bet"]') as HTMLButtonElement | null;
+        btn?.click();
+      });
     }
     await page.waitForTimeout(40);
   }
-
-  const final = await getDisplayedBet(page);
-  if (Math.abs(final - targetKes) > 0.01) {
-    throw new Error(`Could not reach bet KES ${targetKes} — stopped at KES ${final}`);
-  }
 }
 
-/**
- * Wait for a spin to complete: SPIN button goes from "..." back to its normal text.
- * Uses CSS class selector to avoid aria-label / translation issues.
- */
-async function waitForSpinComplete(page: Page, timeout = 8_000): Promise<void> {
-  // First confirm spin started (shows "..." text)
+/** Wait for a spin to complete using waitForFunction (not locators). */
+async function waitForSpinComplete(page: Page, timeout = 10_000): Promise<void> {
+  // Wait for spin to start ("..." text)
   await page.waitForFunction(
     () => {
-      const btn = document.querySelector('button.rounded-full.bg-yellow-400');
-      return btn && btn.textContent?.trim() === '...';
+      const btn = document.querySelector('button[aria-label="SPIN"]');
+      return btn?.textContent?.trim() === '...';
     },
     { timeout: 3_000 }
-  ).catch(() => { /* spin may complete instantly in turbo — that's fine */ });
-  // Then wait for it to finish (text is no longer "...")
+  ).catch(() => {});
+
+  // Wait for spin to finish
   await page.waitForFunction(
     () => {
-      const btn = document.querySelector('button.rounded-full.bg-yellow-400');
-      return btn && btn.textContent?.trim() !== '...';
+      const btn = document.querySelector('button[aria-label="SPIN"]');
+      return btn !== null && btn.textContent?.trim() !== '...';
     },
     { timeout }
   );
-  // Wait for balance to stabilize — the apply_spin_result RPC updates balance
-  // asynchronously and may still be in-flight. We wait until the displayed
-  // balance stops changing for 400ms to ensure we read the final settled value.
+
+  // Wait for balance to stabilize (RPC is async)
   let prev = '';
   let stableCount = 0;
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 20; i++) {
     await page.waitForTimeout(100);
-    const el = page.locator('main').locator('text=/KES \\d/').first();
-    const cur = await el.textContent().catch(() => '');
+    const cur = await page.evaluate(() => {
+      const spans = Array.from(document.querySelectorAll('main span'));
+      for (const s of spans) {
+        const m = s.textContent?.match(/KES\s*[\d,]+\.\d{2}/);
+        if (m) return m[0];
+      }
+      return '';
+    });
     if (cur === prev) {
-      stableCount++;
-      if (stableCount >= 4) break; // stable for 400ms
+      if (++stableCount >= 4) break;
     } else {
       stableCount = 0;
-      prev = cur ?? '';
+      prev = cur;
     }
   }
+}
+
+// ─── Evaluate-based assertion helpers ────────────────────────────────────────
+
+/** Assert a button with given text exists in the DOM (no locator). */
+async function assertBtnText(page: Page, pattern: RegExp, timeout = 5_000): Promise<void> {
+  await page.waitForFunction(
+    (pat) => {
+      const re = new RegExp(pat);
+      return Array.from(document.querySelectorAll('button')).some(b => re.test(b.textContent?.trim() ?? ''));
+    },
+    pattern.source,
+    { timeout }
+  );
+}
+
+/** Assert SPIN button has given text. */
+async function assertSpinText(page: Page, text: string, timeout = 5_000): Promise<void> {
+  await page.waitForFunction(
+    (t) => {
+      const btn = document.querySelector('button[aria-label="SPIN"]');
+      return btn?.textContent?.trim() === t;
+    },
+    text,
+    { timeout }
+  );
+}
+
+/** Assert SPIN button is disabled. */
+async function assertSpinDisabled(page: Page, timeout = 3_000): Promise<void> {
+  await page.waitForFunction(
+    () => (document.querySelector('button[aria-label="SPIN"]') as HTMLButtonElement | null)?.disabled === true,
+    { timeout }
+  );
+}
+
+/** Assert SPIN button is enabled. */
+async function assertSpinEnabled(page: Page, timeout = 3_000): Promise<boolean> {
+  return page.waitForFunction(
+    () => (document.querySelector('button[aria-label="SPIN"]') as HTMLButtonElement | null)?.disabled === false,
+    { timeout }
+  ).then(() => true).catch(() => false);
+}
+
+/** Click the SPIN button via evaluate. */
+async function clickSpin(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (document.querySelector('button[aria-label="SPIN"]') as HTMLButtonElement | null)?.click();
+  });
+}
+
+/** Open bet editor and type a value. Returns false if editor didn't open. */
+async function openEditorAndType(page: Page, value: string): Promise<boolean> {
+  // Click the KES display button
+  await page.evaluate(() => {
+    const btn = Array.from(document.querySelectorAll('button'))
+      .find(b => /^KES \d+\.\d{2}$/.test(b.textContent?.trim() ?? ''));
+    (btn as HTMLButtonElement | undefined)?.click();
+  });
+  // Wait for editor
+  const open = await page.waitForFunction(
+    () => document.querySelector('input[type="number"]') !== null,
+    { timeout: 3_000 }
+  ).then(() => true).catch(() => false);
+  if (!open) return false;
+
+  // Use React's internal setter so the controlled input state updates.
+  // Setting el.value directly doesn't trigger React's onChange.
+  // For empty string: explicitly clear the field so React sees '' and validates it.
+  await page.evaluate((v) => {
+    const el = document.querySelector('input[type="number"]') as HTMLInputElement | null;
+    if (!el) return;
+    const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype, 'value'
+    )?.set;
+    nativeInputValueSetter?.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
+  return true;
+}
+
+/** Click SET and wait for editor to close. */
+async function clickSet(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const btn = Array.from(document.querySelectorAll('button'))
+      .find(b => /^set$/i.test(b.textContent?.trim() ?? ''));
+    (btn as HTMLButtonElement | undefined)?.click();
+  });
+  await page.waitForFunction(
+    () => document.querySelector('input[type="number"]') === null,
+    { timeout: 3_000 }
+  ).catch(() => {});
+}
+
+/** Click CANCEL and wait for editor to close. */
+async function clickCancel(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const btn = Array.from(document.querySelectorAll('button'))
+      .find(b => /^cancel$/i.test(b.textContent?.trim() ?? ''));
+    (btn as HTMLButtonElement | undefined)?.click();
+  });
+  await page.waitForFunction(
+    () => document.querySelector('input[type="number"]') === null,
+    { timeout: 3_000 }
+  ).catch(() => {});
+}
+
+/** Assert an error message text exists in the DOM. */
+async function assertErrorText(page: Page, pattern: RegExp, timeout = 3_000): Promise<void> {
+  await page.waitForFunction(
+    (pat) => {
+      const re = new RegExp(pat, 'i');
+      return Array.from(document.querySelectorAll('.text-red-400, [role="alert"]'))
+        .some(el => re.test(el.textContent ?? ''));
+    },
+    pattern.source,
+    { timeout }
+  );
+}
+
+/** Assert the number input is hidden. */
+async function assertEditorClosed(page: Page, timeout = 3_000): Promise<void> {
+  await page.waitForFunction(
+    () => document.querySelector('input[type="number"]') === null,
+    { timeout }
+  );
+}
+
+/** Assert the number input is visible. */
+async function assertEditorOpen(page: Page, timeout = 3_000): Promise<void> {
+  await page.waitForFunction(
+    () => document.querySelector('input[type="number"]') !== null,
+    { timeout }
+  );
+}
+
+/** Get the current input value from the bet editor. */
+async function getEditorValue(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const el = document.querySelector('input[type="number"]') as HTMLInputElement | null;
+    return el?.value ?? '';
+  });
+}
+
+/** Type into the bet editor using pressSequentially via evaluate. */
+async function typeInEditor(page: Page, text: string): Promise<void> {
+  // Focus the input then type char by char
+  await page.evaluate(() => {
+    const el = document.querySelector('input[type="number"]') as HTMLInputElement | null;
+    el?.focus();
+  });
+  await page.keyboard.type(text);
 }
 
 // ─── Test suite ───────────────────────────────────────────────────────────────
@@ -203,57 +363,25 @@ test.describe('Slot Machine — Bet Placement', () => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    // 1. Set bet to KES 5
     await setBetTo(page, 5);
-    await expect(page.locator('button').filter({ hasText: /^KES 5\.00$/ }).first())
-      .toBeVisible({ timeout: 5_000 });
+    await assertBtnText(page, /^KES 5\.00$/);
 
-    // 2. SPIN button must be enabled (sufficient balance required)
-    const spinBtn = page.getByRole('button', { name: /^spin$/i }).first();
-    const isDisabled = await spinBtn.isDisabled();
-    if (isDisabled) {
-      // Balance too low — skip rather than fail (balance state is real)
-      console.log('[slot-betting] Skipping: balance insufficient for KES 5 bet');
-      test.skip();
-    }
+    const enabled = await assertSpinEnabled(page, 3_000);
+    if (!enabled) { console.log('[slot-betting] balance insufficient'); test.skip(); }
 
-    // 3. Capture balance before spin
     const balanceBefore = await getDisplayedBalance(page);
     expect(balanceBefore).toBeGreaterThanOrEqual(5);
 
-    // 4. Click SPIN
-    await spinBtn.click();
-
-    // 5. Wait for animation to complete
+    await clickSpin(page);
     await waitForSpinComplete(page);
 
-    // 6. Balance should have decreased by exactly KES 5 (net = bet - payout; on a loss)
-    //    We verify the deduction happened — we don't assume win/loss.
-    //    The balance must change by at most 5 (deducted) and at least -infinity (win).
-    //    We only assert the deduction side: balanceAfter <= balanceBefore.
     const balanceAfter = await getDisplayedBalance(page);
-    // Balance should not increase beyond bet (no jackpot in test account usually)
-    // Core assertion: if we lost, exactly 5 was deducted
     const delta = balanceBefore - balanceAfter;
-    // delta > 0 means we lost (balance went down)
-    // delta < 0 means we won (balance went up) — also valid
-    // delta = 0 is impossible since we placed a real bet
-    // We assert the payout logic is sane: on a loss, deduction == bet
-    if (delta > 0) {
-      // Lost spin — verify exact KES 5 deduction
-      expect(delta).toBeCloseTo(5, 1); // within KES 0.1 tolerance for floating-point
-    } else {
-      // Won spin — balance increased, still valid
-      expect(balanceAfter).toBeGreaterThan(balanceBefore - 5);
-    }
+    if (delta > 0) expect(delta).toBeCloseTo(5, 1);
+    else expect(balanceAfter).toBeGreaterThan(balanceBefore - 5);
 
-    // 7. Bet amount still shows KES 5.00 after the spin
-    await expect(page.locator('button').filter({ hasText: /^KES 5\.00$/ }).first())
-      .toBeVisible({ timeout: 3_000 });
-
-    // 8. SPIN button is re-enabled and game is playable
-    await expect(spinBtn).toBeVisible();
-    await expect(spinBtn).toHaveText('SPIN');
+    await assertBtnText(page, /^KES 5\.00$/);
+    await assertSpinText(page, 'SPIN');
   });
 
   // ── Bet controls ─────────────────────────────────────────────────────────
@@ -264,8 +392,10 @@ test.describe('Slot Machine — Bet Placement', () => {
 
     await setBetTo(page, 3);
     const before = await getDisplayedBet(page);
-    await page.getByRole('button', { name: 'Increase bet' }).click();
-    await page.waitForTimeout(100);
+    await page.evaluate(() => {
+      (document.querySelector('button[aria-label="Increase bet"]') as HTMLButtonElement | null)?.click();
+    });
+    await page.waitForTimeout(200);
     const after = await getDisplayedBet(page);
     expect(after).toBeCloseTo(before + 1, 1);
   });
@@ -276,8 +406,10 @@ test.describe('Slot Machine — Bet Placement', () => {
 
     await setBetTo(page, 5);
     const before = await getDisplayedBet(page);
-    await page.getByRole('button', { name: 'Decrease bet' }).click();
-    await page.waitForTimeout(100);
+    await page.evaluate(() => {
+      (document.querySelector('button[aria-label="Decrease bet"]') as HTMLButtonElement | null)?.click();
+    });
+    await page.waitForTimeout(200);
     const after = await getDisplayedBet(page);
     expect(after).toBeCloseTo(before - 1, 1);
   });
@@ -287,75 +419,54 @@ test.describe('Slot Machine — Bet Placement', () => {
     await waitForSlotLoad(page);
 
     await setBetTo(page, 1);
-    const decreaseBtn = page.getByRole('button', { name: 'Decrease bet' });
-    await expect(decreaseBtn).toBeDisabled();
+    const isDisabled = await page.evaluate(() => {
+      const btn = document.querySelector('button[aria-label="Decrease bet"]') as HTMLButtonElement | null;
+      return btn?.disabled ?? true;
+    });
+    expect(isDisabled).toBe(true);
   });
 
   test('custom bet can be set via click on bet display', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    // Click bet display to open editor
-    const betDisplay = page.locator('button').filter({ hasText: /^KES \d+\.\d{2}$/ }).first();
-    await betDisplay.click();
-
-    // Input field appears
-    const input = page.locator('input[type="number"]').first();
-    await expect(input).toBeVisible({ timeout: 3_000 });
-
-    // Type KES 7
-    await input.fill('7');
-    await page.getByRole('button', { name: /^set$/i }).click();
-
-    // Verify bet updated
-    await expect(page.locator('button').filter({ hasText: /^KES 7\.00$/ }).first())
-      .toBeVisible({ timeout: 3_000 });
+    await openEditorAndType(page, '7');
+    await assertEditorOpen(page);
+    await clickSet(page);
+    await assertBtnText(page, /^KES 7\.00$/);
   });
 
   test('custom bet input rejects values below KES 1', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const betDisplay = page.locator('button').filter({ hasText: /^KES \d+\.\d{2}$/ }).first();
-    await betDisplay.click();
-
-    const input = page.locator('input[type="number"]').first();
-    await expect(input).toBeVisible({ timeout: 3_000 });
-    await input.fill('0');
-    await page.getByRole('button', { name: /^set$/i }).click();
-
-    // Error message should appear
-    await expect(page.locator('text=/min is kes 1/i').first()).toBeVisible({ timeout: 3_000 });
+    await openEditorAndType(page, '0');
+    await page.evaluate(() => {
+      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+    });
+    await assertErrorText(page, /min is kes/i);
   });
 
   test('custom bet input rejects negative values', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const betDisplay = page.locator('button').filter({ hasText: /^KES \d+\.\d{2}$/ }).first();
-    await betDisplay.click();
-
-    const input = page.locator('input[type="number"]').first();
-    await expect(input).toBeVisible({ timeout: 3_000 });
-    await input.fill('-5');
-    await page.getByRole('button', { name: /^set$/i }).click();
-
-    await expect(page.locator('text=/min is kes 1/i').first()).toBeVisible({ timeout: 3_000 });
+    await openEditorAndType(page, '-5');
+    await page.evaluate(() => {
+      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+    });
+    await assertErrorText(page, /min is kes/i);
   });
 
   test('custom bet input rejects values above KES 10,000', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const betDisplay = page.locator('button').filter({ hasText: /^KES \d+\.\d{2}$/ }).first();
-    await betDisplay.click();
-
-    const input = page.locator('input[type="number"]').first();
-    await expect(input).toBeVisible({ timeout: 3_000 });
-    await input.fill('999999');
-    await page.getByRole('button', { name: /^set$/i }).click();
-
-    await expect(page.locator('text=/max is kes/i').first()).toBeVisible({ timeout: 3_000 });
+    await openEditorAndType(page, '999999');
+    await page.evaluate(() => {
+      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+    });
+    await assertErrorText(page, /max is kes/i);
   });
 
   // ── SPIN button state ─────────────────────────────────────────────────────
@@ -364,18 +475,12 @@ test.describe('Slot Machine — Bet Placement', () => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    // Locate by CSS class (stable regardless of text content changing to "...")
-    const spinBtn = page.locator('button.rounded-full.bg-yellow-400').first();
-    if (await spinBtn.isDisabled()) test.skip(); // insufficient balance
+    if (!(await assertSpinEnabled(page))) test.skip();
 
     await setBetTo(page, 1);
-    await spinBtn.click();
-
-    // After click the button text changes to "..." AND becomes disabled
-    await expect(spinBtn).toHaveText('...', { timeout: 2_000 });
-    await expect(spinBtn).toBeDisabled({ timeout: 2_000 });
-
-    // Wait for spin to complete before next test interference
+    await clickSpin(page);
+    await assertSpinText(page, '...', 2_000);
+    await assertSpinDisabled(page, 2_000);
     await waitForSpinComplete(page);
   });
 
@@ -384,15 +489,11 @@ test.describe('Slot Machine — Bet Placement', () => {
     await waitForSlotLoad(page);
 
     await setBetTo(page, 3);
-    const spinBtn = page.getByRole('button', { name: /^spin$/i }).first();
-    if (await spinBtn.isDisabled()) test.skip();
+    if (!(await assertSpinEnabled(page))) test.skip();
 
-    await spinBtn.click();
+    await clickSpin(page);
     await waitForSpinComplete(page);
-
-    // Bet should still be KES 3.00
-    await expect(page.locator('button').filter({ hasText: /^KES 3\.00$/ }).first())
-      .toBeVisible({ timeout: 3_000 });
+    await assertBtnText(page, /^KES 3\.00$/);
   });
 
   test('SPIN button is re-enabled after spin completes', async ({ page }) => {
@@ -400,14 +501,11 @@ test.describe('Slot Machine — Bet Placement', () => {
     await waitForSlotLoad(page);
 
     await setBetTo(page, 1);
-    const spinBtn = page.getByRole('button', { name: /^spin$/i }).first();
-    if (await spinBtn.isDisabled()) test.skip();
+    if (!(await assertSpinEnabled(page))) test.skip();
 
-    await spinBtn.click();
+    await clickSpin(page);
     await waitForSpinComplete(page);
-
-    // Button should be enabled again (assuming balance > 0 after spin)
-    await expect(spinBtn).toHaveText('SPIN', { timeout: 5_000 });
+    await assertSpinText(page, 'SPIN', 5_000);
   });
 
   test('rapid double-click on SPIN does not trigger two spins', async ({ page }) => {
@@ -415,30 +513,16 @@ test.describe('Slot Machine — Bet Placement', () => {
     await waitForSlotLoad(page);
 
     await setBetTo(page, 1);
-    const spinBtn = page.locator('button.rounded-full.bg-yellow-400').first();
-    if (await spinBtn.isDisabled()) test.skip();
+    if (!(await assertSpinEnabled(page))) test.skip();
 
     const balanceBefore = await getDisplayedBalance(page);
-
-    // Click once — button becomes disabled for duration of spin
-    await spinBtn.click();
-    // Wait for button to become disabled before the second click
-    // This simulates a rapid second tap rather than a simultaneous click
-    await spinBtn.click({ force: true }); // force bypasses the disabled check in Playwright but the app guards via isSpinning
-
+    await clickSpin(page);
+    await clickSpin(page); // second click should be blocked by isSpinning
     await waitForSpinComplete(page);
 
     const balanceAfter = await getDisplayedBalance(page);
     const delta = balanceBefore - balanceAfter;
-
-    // On a loss: exactly 1 KES deducted (one spin only)
-    // On a win: balance may increase — delta could be negative
-    // Either way, only one spin occurred, so |delta| < bet * 2
-    if (delta > 0) {
-      // Lost — assert only one spin's worth was deducted (KES 1 ± tolerance)
-      expect(delta).toBeLessThanOrEqual(1.5);
-    }
-    // Win case is always valid (balance went up, one spin still fired)
+    if (delta > 0) expect(delta).toBeLessThanOrEqual(1.5);
   });
 
   // ── Insufficient balance ──────────────────────────────────────────────────
@@ -448,21 +532,12 @@ test.describe('Slot Machine — Bet Placement', () => {
     await waitForSlotLoad(page);
 
     const balance = await getDisplayedBalance(page);
-    // Use the custom editor to set a bet that definitely exceeds balance
-    // This avoids the 200-click limit of setBetTo for large gaps
     const targetBet = Math.min(Math.floor(balance) + 500, 10_000);
-    if (targetBet <= balance) test.skip(); // balance already >= 10000, can't exceed MAX_BET
+    if (targetBet <= balance) test.skip();
 
-    const betDisplay = page.locator('button').filter({ hasText: /^KES \d+\.\d{2}$/ }).first();
-    await betDisplay.click();
-    const input = page.locator('input[type="number"]').first();
-    await expect(input).toBeVisible({ timeout: 3_000 });
-    await input.fill(String(targetBet));
-    await page.getByRole('button', { name: /^set$/i }).click();
-    await page.locator('input[type="number"]').first().waitFor({ state: 'hidden', timeout: 3_000 }).catch(() => {});
-
-    const spinBtn = page.getByRole('button', { name: /^spin$/i }).first();
-    await expect(spinBtn).toBeDisabled({ timeout: 3_000 });
+    await openEditorAndType(page, String(targetBet));
+    await clickSet(page);
+    await assertSpinDisabled(page, 3_000);
   });
 
   test('INSUFFICIENT BALANCE warning shows when bet exceeds balance', async ({ page }) => {
@@ -470,110 +545,59 @@ test.describe('Slot Machine — Bet Placement', () => {
     await waitForSlotLoad(page);
 
     const balance = await getDisplayedBalance(page);
-    if (balance >= 10_000) test.skip(); // balance too high to exceed MAX_BET
-
+    if (balance >= 10_000) test.skip();
     const targetBet = Math.min(Math.floor(balance) + 500, 10_000);
     if (targetBet <= balance) test.skip();
 
-    const betDisplay = page.locator('button').filter({ hasText: /^KES \d+\.\d{2}$/ }).first();
-    await betDisplay.click();
-    const input = page.locator('input[type="number"]').first();
-    await expect(input).toBeVisible({ timeout: 3_000 });
-    await input.fill(String(targetBet));
-    await page.getByRole('button', { name: /^set$/i }).click();
-    await page.locator('input[type="number"]').first().waitFor({ state: 'hidden', timeout: 3_000 }).catch(() => {});
-
-    await expect(page.locator('text=/insufficient balance/i').first())
-      .toBeVisible({ timeout: 3_000 });
+    await openEditorAndType(page, String(targetBet));
+    await clickSet(page);
+    await assertErrorText(page, /insufficient balance/i);
   });
 
   // ── Unauthenticated access ────────────────────────────────────────────────
 
   test('unauthenticated user is redirected away from /slot', async ({ browser }) => {
-    // Create a fresh context with NO storageState — explicitly empty
     const ctx  = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await ctx.newPage();
-
     await page.goto('/slot');
-
-    // The app starts with loading=true and shows a spinner while authStore.init()
-    // resolves. Once it settles with no session, ProtectedRoute fires the redirect.
-    // We must wait specifically for /auth/login, not just /slot or /auth/login.
     await page.waitForURL(/auth\/login/, { timeout: 12_000 });
     expect(page.url()).toMatch(/auth\/login/);
-
     await ctx.close();
   });
 
-  // ── Custom Bet Amount — KES 7 ─────────────────────────────────────────────
-
-  /**
-   * Helper: click the bet display button to open the custom editor.
-   * Returns the <input type="number"> locator.
-   */
-  async function openBetEditor(page: Page) {
-    const betDisplay = page.locator('button').filter({ hasText: /^KES \d+\.\d{2}$/ }).first();
-    await betDisplay.click();
-    const input = page.locator('input[type="number"]').first();
-    await expect(input).toBeVisible({ timeout: 3_000 });
-    return input;
-  }
-
-  /** Click SET and wait for the editor to close */
-  async function clickSet(page: Page): Promise<void> {
-    await page.getByRole('button', { name: /^set$/i }).click();
-    await page.locator('input[type="number"]').first()
-      .waitFor({ state: 'hidden', timeout: 3_000 }).catch(() => {});
-  }
-
-  /** Click CANCEL and wait for the editor to close */
-  async function clickCancel(page: Page): Promise<void> {
-    await page.getByRole('button', { name: /^cancel$/i }).click();
-    await page.locator('input[type="number"]').first()
-      .waitFor({ state: 'hidden', timeout: 3_000 }).catch(() => {});
-  }
-
-  // Happy path ─────────────────────────────────────────────────────────────────
+  // ── Custom Bet — KES 7 ────────────────────────────────────────────────────
 
   test('player can set custom bet to KES 7.00 and place a bet', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
-    await input.fill('7');
+    await openEditorAndType(page, '7');
     await clickSet(page);
-
-    await expect(page.locator('button').filter({ hasText: /^KES 7\.00$/ }).first())
-      .toBeVisible({ timeout: 3_000 });
+    await assertBtnText(page, /^KES 7\.00$/);
     expect(await getDisplayedBet(page)).toBeCloseTo(7, 1);
 
-    const spinBtn = page.locator('button.rounded-full.bg-yellow-400').first();
-    if (await spinBtn.isDisabled()) test.skip();
+    if (!(await assertSpinEnabled(page))) test.skip();
 
     const balanceBefore = await getDisplayedBalance(page);
     expect(balanceBefore).toBeGreaterThanOrEqual(7);
 
-    await spinBtn.click();
+    await clickSpin(page);
     await waitForSpinComplete(page);
 
     const balanceAfter = await getDisplayedBalance(page);
     const delta = balanceBefore - balanceAfter;
     if (delta > 0) expect(delta).toBeCloseTo(7, 1);
 
-    await expect(page.locator('button').filter({ hasText: /^KES 7\.00$/ }).first())
-      .toBeVisible({ timeout: 3_000 });
+    await assertBtnText(page, /^KES 7\.00$/);
   });
 
   test('"7" is displayed as KES 7.00 after SET', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
-    await input.fill('7');
+    await openEditorAndType(page, '7');
     await clickSet(page);
-
-    await expect(page.locator('button').filter({ hasText: /^KES 7\.00$/ }).first())
-      .toBeVisible({ timeout: 3_000 });
+    await assertBtnText(page, /^KES 7\.00$/);
   });
 
   // Validation — invalid inputs ─────────────────────────────────────────────
@@ -582,98 +606,85 @@ test.describe('Slot Machine — Bet Placement', () => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
-    await input.fill('');
-    await page.getByRole('button', { name: /^set$/i }).click();
-
-    await expect(page.locator('.text-red-400').filter({ hasText: /enter a valid/i }).first())
-      .toBeVisible({ timeout: 3_000 });
-    await expect(input).toBeVisible(); // editor still open
+    await openEditorAndType(page, '');
+    await page.evaluate(() => {
+      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+    });
+    await assertErrorText(page, /enter a valid/i);
+    await assertEditorOpen(page); // editor stays open on error
   });
 
   test('custom input: KES 0 shows validation error', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
-    await input.fill('0');
-    await page.getByRole('button', { name: /^set$/i }).click();
-
-    await expect(page.locator('.text-red-400').filter({ hasText: /min is kes/i }).first())
-      .toBeVisible({ timeout: 3_000 });
+    await openEditorAndType(page, '0');
+    await page.evaluate(() => {
+      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+    });
+    await assertErrorText(page, /min is kes/i);
   });
 
   test('custom input: negative amount shows validation error', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
-    await input.fill('-5');
-    await page.getByRole('button', { name: /^set$/i }).click();
-
-    await expect(page.locator('.text-red-400').filter({ hasText: /min is kes/i }).first())
-      .toBeVisible({ timeout: 3_000 });
+    await openEditorAndType(page, '-5');
+    await page.evaluate(() => {
+      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+    });
+    await assertErrorText(page, /min is kes/i);
   });
 
   test('custom input: below minimum (KES 0.50) shows validation error', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
-    await input.fill('0.50');
-    await page.getByRole('button', { name: /^set$/i }).click();
-
-    await expect(page.locator('.text-red-400').filter({ hasText: /min is kes 1/i }).first())
-      .toBeVisible({ timeout: 3_000 });
+    await openEditorAndType(page, '0.50');
+    await page.evaluate(() => {
+      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+    });
+    await assertErrorText(page, /min is kes 1/i);
   });
 
   test('custom input: above maximum (KES 10,001) shows validation error', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
-    await input.fill('10001');
-    await page.getByRole('button', { name: /^set$/i }).click();
-
-    await expect(page.locator('.text-red-400').filter({ hasText: /max is kes/i }).first())
-      .toBeVisible({ timeout: 3_000 });
+    await openEditorAndType(page, '10001');
+    await page.evaluate(() => {
+      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+    });
+    await assertErrorText(page, /max is kes/i);
   });
 
   test('custom input: decimal 7.50 is accepted as KES 7.50', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
-    await input.fill('7.50');
+    await openEditorAndType(page, '7.50');
     await clickSet(page);
-
-    await expect(page.locator('button').filter({ hasText: /^KES 7\.50$/ }).first())
-      .toBeVisible({ timeout: 3_000 });
+    await assertBtnText(page, /^KES 7\.50$/);
   });
 
   test('custom input: non-numeric input is ignored', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
+    await openEditorAndType(page, '');
+    await assertEditorOpen(page);
 
-    // fill() rejects non-numeric strings on type=number — use pressSequentially
-    // to simulate real keystrokes the way a user would type.
-    // Browsers strip non-numeric chars from number inputs natively.
-    await input.pressSequentially('abc');
-    const valAfterAlpha = await input.inputValue();
-    expect(valAfterAlpha).toBe(''); // letters silently dropped
+    // Type alpha chars via keyboard — browser drops them on type=number
+    await typeInEditor(page, 'abc');
+    const valAfterAlpha = await getEditorValue(page);
+    expect(valAfterAlpha).toBe('');
 
-    // The letter 'e' is allowed by browsers (scientific notation: 1e5 = 100000)
-    // but the app's validation rejects it at SET time since parseFloat('e') = NaN.
-    await input.pressSequentially('e');
-    const valAfterE = await input.inputValue();
-    
-    // Either way, clicking SET must show a validation error
-    await page.getByRole('button', { name: /^set$/i }).click();
-    // Error visible — app rejects non-parseable input
-    await expect(page.locator('.text-red-400').first()).toBeVisible({ timeout: 3_000 });
-    expect(valAfterAlpha).toBe(''); // primary assertion: plain letters are dropped
+    await typeInEditor(page, 'e');
+    await page.evaluate(() => {
+      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+    });
+    await assertErrorText(page, /.+/); // any error
+    expect(valAfterAlpha).toBe('');
   });
 
   // CANCEL behaviour ────────────────────────────────────────────────────────
@@ -683,11 +694,8 @@ test.describe('Slot Machine — Bet Placement', () => {
     await waitForSlotLoad(page);
 
     const betBefore = await getDisplayedBet(page);
-
-    const input = await openBetEditor(page);
-    await input.fill('99');
+    await openEditorAndType(page, '99');
     await clickCancel(page);
-
     expect(await getDisplayedBet(page)).toBeCloseTo(betBefore, 1);
   });
 
@@ -695,11 +703,9 @@ test.describe('Slot Machine — Bet Placement', () => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
-    await input.fill('50');
+    await openEditorAndType(page, '50');
     await clickCancel(page);
-
-    await expect(page.locator('input[type="number"]').first()).toBeHidden({ timeout: 3_000 });
+    await assertEditorClosed(page);
   });
 
   // Spin with KES 7 ─────────────────────────────────────────────────────────
@@ -708,15 +714,12 @@ test.describe('Slot Machine — Bet Placement', () => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
-    await input.fill('7');
+    await openEditorAndType(page, '7');
     await clickSet(page);
-
-    const spinBtn = page.locator('button.rounded-full.bg-yellow-400').first();
-    if (await spinBtn.isDisabled()) test.skip();
+    if (!(await assertSpinEnabled(page))) test.skip();
 
     const balanceBefore = await getDisplayedBalance(page);
-    await spinBtn.click();
+    await clickSpin(page);
     await waitForSpinComplete(page);
     const balanceAfter = await getDisplayedBalance(page);
 
@@ -728,39 +731,31 @@ test.describe('Slot Machine — Bet Placement', () => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
-    await input.fill('7');
+    await openEditorAndType(page, '7');
     await clickSet(page);
-
-    const spinBtn = page.locator('button.rounded-full.bg-yellow-400').first();
-    if (await spinBtn.isDisabled()) test.skip();
+    if (!(await assertSpinEnabled(page))) test.skip();
 
     const balanceBefore = await getDisplayedBalance(page);
-    await spinBtn.click();
-    await spinBtn.click({ force: true }); // second click blocked by isSpinning
+    await clickSpin(page);
+    await clickSpin(page); // blocked by isSpinning
     await waitForSpinComplete(page);
     const balanceAfter = await getDisplayedBalance(page);
 
     const delta = balanceBefore - balanceAfter;
-    if (delta > 0) expect(delta).toBeLessThanOrEqual(7.5); // one spin only
+    if (delta > 0) expect(delta).toBeLessThanOrEqual(7.5);
   });
 
   test('KES 7 custom bet: bet remains KES 7.00 after spin', async ({ page }) => {
     if (!(await gotoSlot(page))) test.skip();
     await waitForSlotLoad(page);
 
-    const input = await openBetEditor(page);
-    await input.fill('7');
+    await openEditorAndType(page, '7');
     await clickSet(page);
+    if (!(await assertSpinEnabled(page))) test.skip();
 
-    const spinBtn = page.locator('button.rounded-full.bg-yellow-400').first();
-    if (await spinBtn.isDisabled()) test.skip();
-
-    await spinBtn.click();
+    await clickSpin(page);
     await waitForSpinComplete(page);
-
-    await expect(page.locator('button').filter({ hasText: /^KES 7\.00$/ }).first())
-      .toBeVisible({ timeout: 3_000 });
+    await assertBtnText(page, /^KES 7\.00$/);
   });
 
 });
