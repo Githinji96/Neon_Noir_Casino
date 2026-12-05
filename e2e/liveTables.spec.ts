@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+﻿import { test, expect } from '@playwright/test';
 
 import { LiveTablesPage } from './pages/LiveTablesPage';
 
@@ -460,9 +460,11 @@ test.describe('Blackjack — Game Room (authenticated)', () => {
 
     const before = await game.placeBetAndWait(TEST_BET_AMOUNT);
 
-    const after  = await game.getBalance();
-
-    assertBalanceChanged(before, after, TEST_BET_AMOUNT);
+    // Balance updates via Supabase Realtime after the result resolves — poll until changed.
+    await expect(async () => {
+      const after = await game.getBalance();
+      assertBalanceChanged(before, after, TEST_BET_AMOUNT);
+    }).toPass({ timeout: 10_000 });
 
   });
 

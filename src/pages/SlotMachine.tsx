@@ -304,9 +304,9 @@ export default function SlotMachinePage({ onBack }: SlotMachinePageProps) {
         {/* ── FreeSpins banner (conditional) ── */}
         <FreeSpinsBanner />
 
-        {/* ── Reel canvas — flex-1 min-h-0 so it fills remaining space but
-            never pushes the controls section below the fold ── */}
-        <div className="w-full flex justify-center items-start mt-1 xs:mt-2 flex-1 min-h-0 overflow-hidden">
+        {/* ── Reel canvas — shrink-0 so it takes only its natural height;
+            the spacer below the controls absorbs leftover space on tall screens ── */}
+        <div className="w-full flex justify-center mt-1 xs:mt-2 shrink-0">
           <GameCanvas
             gameId={gameId}
             animationSpeed={animationSpeed}
@@ -336,8 +336,8 @@ export default function SlotMachinePage({ onBack }: SlotMachinePageProps) {
           {balance === 0 && null}
         </div>
 
-        {/* ── Bottom padding on tall screens ── */}
-        <div className="shrink-0 h-2 xs:h-3" />
+        {/* ── Spacer — absorbs leftover height on tall screens, sits after controls ── */}
+        <div className="flex-1 min-h-2" />
       </main>
 
       <PaytableModal isOpen={isPaytableOpen} onClose={closePaytable} />

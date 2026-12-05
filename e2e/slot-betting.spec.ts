@@ -483,20 +483,25 @@ test.describe('Slot Machine — Bet Placement', () => {
     await gotoSlot(page);
     await waitForSlotLoad(page);
 
+    // Open editor with empty value
     await openEditorAndType(page, '');
     await assertEditorOpen(page);
 
-    // Type alpha chars via keyboard — browser drops them on type=number
+    // Type alpha chars via keyboard — browser silently drops them on type=number
     await typeInEditor(page, 'abc');
     const valAfterAlpha = await getEditorValue(page);
     expect(valAfterAlpha).toBe('');
 
-    await typeInEditor(page, 'e');
+    // Click SET with an empty field — expect a validation error (empty is invalid)
     await page.evaluate(() => {
-      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+      Array.from(document.querySelectorAll('button'))
+        .find(b => /^set$/i.test(b.textContent?.trim() ?? ''))
+        ?.click();
     });
-    await assertErrorText(page, /.+/); // any error
-    expect(valAfterAlpha).toBe('');
+    await assertErrorText(page, /enter a valid/i);
+
+    // Editor must stay open when there is a validation error
+    await assertEditorOpen(page);
   });
 
   // CANCEL behaviour ────────────────────────────────────────────────────────

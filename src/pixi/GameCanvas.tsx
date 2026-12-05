@@ -75,11 +75,11 @@ export default function GameCanvas({ gameId, animationSpeed = 'normal', onSpinCo
 
   const outerRef  = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [cellSize, setCellSize] = useState(60);
+  const [cellSize, setCellSize] = useState(36);
 
-  // Measure the outer wrapper to derive cell size from both width and height.
-  // The wrapper is flex-1 min-h-0 in the parent, so its clientHeight reflects
-  // exactly the space flexbox has allocated — no magic constants needed.
+  // Measure the outer wrapper to derive cell size from width only.
+  // The wrapper is shrink-0 (content-sized), so height measurement is not useful.
+  // Height overflow is prevented by the reservedPx cap against window.innerHeight.
   useEffect(() => {
     const measure = () => {
       if (!outerRef.current) return;
@@ -89,11 +89,11 @@ export default function GameCanvas({ gameId, animationSpeed = 'normal', onSpinCo
       const panelInnerWidth = availableW - PANEL_PAD_X * 2;
       const computedFromW = Math.floor((panelInnerWidth - COL_GAP * (COLS - 1)) / COLS);
 
-      // Height-based sizing — use the container's own allocated height
-      const availableH = outerRef.current.clientHeight;
-      const computedFromH = availableH > 0
-        ? Math.floor((availableH - ROW_GAP * (ROWS - 1) - PANEL_PAD_Y * 2) / ROWS)
-        : 999; // no constraint if height is unset
+      // Height cap: prevent reel grid from pushing controls off screen.
+      // Reserved: navbar ~48px, header+WinDisplay ~96px, controls ~240px, margins ~24px
+      const reservedPx = 408;
+      const maxGridH = Math.max(80, window.innerHeight - reservedPx);
+      const computedFromH = Math.floor((maxGridH - ROW_GAP * (ROWS - 1) - PANEL_PAD_Y * 2) / ROWS);
 
       // Min 36px (Nokia 320px), max 72px (desktop)
       setCellSize(Math.max(36, Math.min(72, computedFromW, computedFromH)));
@@ -101,7 +101,8 @@ export default function GameCanvas({ gameId, animationSpeed = 'normal', onSpinCo
     measure();
     const ro = new ResizeObserver(measure);
     if (outerRef.current) ro.observe(outerRef.current);
-    return () => ro.disconnect();
+    window.addEventListener('resize', measure);
+    return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
 
   const [spinningCols, setSpinningCols] = useState<boolean[]>(Array(COLS).fill(false));
@@ -171,8 +172,8 @@ export default function GameCanvas({ gameId, animationSpeed = 'normal', onSpinCo
   const panelW = gridW + PANEL_PAD_X * 2;
 
   return (
-    /* Outer: fills the flex-1 container for measurement */
-    <div ref={outerRef} className="w-full h-full" style={{ maxWidth: 520 }}>
+    /* Outer: full-width for measurement */
+    <div ref={outerRef} className="w-full" style={{ maxWidth: 520 }}>
       {/* Inner panel: exact width, centered */}
       <div
         ref={containerRef}
