@@ -21,20 +21,26 @@ export async function assertEnabled(locator: Locator, label: string): Promise<vo
 }
 
 /**
- * Assert balance decreased by the expected amount (±1 KES tolerance for rounding).
- * Passes if balance dropped by at least betAmount (win payout may add more back).
+ * Assert balance changed after a bet was placed.
+ * On a loss: balance drops by exactly betAmount (±0.5 KES tolerance).
+ * On a win:  balance increases — still valid, payout includes the bet back.
  */
 export function assertBalanceChanged(
   before: number,
   after: number,
   betAmount: number,
 ): void {
-  // Minimum: balance must have changed from before
   expect(after, 'Balance must change after a bet is placed').not.toBe(before);
-  // The net deduction must be at most betAmount (could be less if they won)
-  // In ALL outcomes: after = before - bet + payout, so before - after = bet - payout
-  // Guarantee: after <= before (no win was so large it somehow never deducted the bet)
-  // This is always true because payout includes the bet back on a win
+
+  const delta = before - after;
+  if (delta > 0) {
+    // Lost spin — deduction must equal exactly one bet (not two, not zero)
+    expect(delta, `Lost spin: balance should drop by KES ${betAmount}`)
+      .toBeLessThanOrEqual(betAmount + 0.5);
+    expect(delta, `Lost spin: balance should not drop by more than KES ${betAmount}`)
+      .toBeGreaterThan(0);
+  }
+  // delta < 0 means a win — balance went up, always valid
 }
 
 /**

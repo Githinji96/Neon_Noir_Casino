@@ -33,8 +33,13 @@ test.setTimeout(90_000);
 async function gotoSlot(page: Page): Promise<boolean> {
   // Prime auth on home page so ProtectedRoute resolves instantly on /slot.
   await page.goto('/');
-  const authed = await waitForAuthUI(page);
-  if (!authed) return false;
+  
+  // waitForAuthUI returns void — it throws on timeout. Treat a throw as not authed.
+  const authed = await waitForAuthUI(page).then(() => true).catch(() => false);
+  if (!authed) {
+    console.log('[gotoSlot] Auth UI not ready');
+    return false;
+  }
 
   // Tell Framer Motion (via MotionConfig reducedMotion="user" in App.tsx)
   // to skip animations — stops infinite paint events that hang locators.
@@ -42,13 +47,22 @@ async function gotoSlot(page: Page): Promise<boolean> {
 
   await page.goto('/slot?game=neon-jungle-fruits');
   await page.waitForURL(/auth\/login|\/slot/, { timeout: 10_000 });
-  if (!page.url().includes('/slot')) return false;
+  if (!page.url().includes('/slot')) {
+    console.log('[gotoSlot] Not on /slot, got:', page.url());
+    return false;
+  }
 
   // waitForFunction bypasses paint-event stabilization — safe on animated pages.
-  return page.waitForFunction(
+  const spinFound = await page.waitForFunction(
     () => document.querySelector('button[aria-label="SPIN"]') !== null,
     { timeout: 10_000 }
   ).then(() => true).catch(() => false);
+  
+  if (!spinFound) {
+    console.log('[gotoSlot] SPIN button not found');
+  }
+  
+  return spinFound;
 }
 
 /** Confirm the slot page is loaded. Called after gotoSlot in each test. */
@@ -57,7 +71,10 @@ async function waitForSlotLoad(page: Page): Promise<void> {
     () => document.querySelector('button[aria-label="SPIN"]') !== null,
     { timeout: 8_000 }
   ).then(() => true).catch(() => false);
-  if (!found) test.skip();
+  if (!found) {
+    console.log('[waitForSlotLoad] SPIN button not found, skipping test');
+    test.skip();
+  }
 }
 
 /** Read the displayed balance using direct DOM evaluation (no locator). */

@@ -42,12 +42,10 @@ export async function waitForPageReady(page: Page, timeout = 8_000): Promise<voi
  * Returns true when authenticated, false when no session could be confirmed
  * within the timeout.
  */
-export async function waitForAuthUI(page: Page, timeout = 12_000): Promise<boolean> {
-  return page
+export async function waitForAuthUI(page: Page, timeout = 12_000): Promise<void> {
+  await page
     .getByTestId('navbar-balance')
-    .waitFor({ state: 'visible', timeout })
-    .then(() => true)
-    .catch(() => false);
+    .waitFor({ state: 'visible', timeout });
 }
 
 /**
