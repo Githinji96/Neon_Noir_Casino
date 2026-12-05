@@ -77,15 +77,26 @@ export default function GameCanvas({ gameId, animationSpeed = 'normal', onSpinCo
   const containerRef = useRef<HTMLDivElement>(null);
   const [cellSize, setCellSize] = useState(60);
 
-  // Measure the outer wrapper width to derive cell size
+  // Measure the outer wrapper to derive cell size from both width and height.
+  // The wrapper is flex-1 min-h-0 in the parent, so its clientHeight reflects
+  // exactly the space flexbox has allocated — no magic constants needed.
   useEffect(() => {
     const measure = () => {
       if (!outerRef.current) return;
+
+      // Width-based sizing
       const availableW = outerRef.current.clientWidth;
       const panelInnerWidth = availableW - PANEL_PAD_X * 2;
-      const computed = Math.floor((panelInnerWidth - COL_GAP * (COLS - 1)) / COLS);
+      const computedFromW = Math.floor((panelInnerWidth - COL_GAP * (COLS - 1)) / COLS);
+
+      // Height-based sizing — use the container's own allocated height
+      const availableH = outerRef.current.clientHeight;
+      const computedFromH = availableH > 0
+        ? Math.floor((availableH - ROW_GAP * (ROWS - 1) - PANEL_PAD_Y * 2) / ROWS)
+        : 999; // no constraint if height is unset
+
       // Min 36px (Nokia 320px), max 72px (desktop)
-      setCellSize(Math.max(36, Math.min(72, computed)));
+      setCellSize(Math.max(36, Math.min(72, computedFromW, computedFromH)));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -160,8 +171,8 @@ export default function GameCanvas({ gameId, animationSpeed = 'normal', onSpinCo
   const panelW = gridW + PANEL_PAD_X * 2;
 
   return (
-    /* Outer: full-width for measurement, invisible */
-    <div ref={outerRef} className="w-full" style={{ maxWidth: 520 }}>
+    /* Outer: fills the flex-1 container for measurement */
+    <div ref={outerRef} className="w-full h-full" style={{ maxWidth: 520 }}>
       {/* Inner panel: exact width, centered */}
       <div
         ref={containerRef}

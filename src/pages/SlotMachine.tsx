@@ -304,14 +304,13 @@ export default function SlotMachinePage({ onBack }: SlotMachinePageProps) {
         {/* ── FreeSpins banner (conditional) ── */}
         <FreeSpinsBanner />
 
-        {/* ── Reel canvas ── */}
-        <div className="w-full flex justify-center mt-1 xs:mt-2 shrink-0">
+        {/* ── Reel canvas — flex-1 min-h-0 so it fills remaining space but
+            never pushes the controls section below the fold ── */}
+        <div className="w-full flex justify-center items-start mt-1 xs:mt-2 flex-1 min-h-0 overflow-hidden">
           <GameCanvas
             gameId={gameId}
             animationSpeed={animationSpeed}
             onSpinComplete={() => {
-              // Primary path: all reels have visually stopped.
-              // Cancel the safety fallback timer then end the spin state.
               if (safetyTimerRef.current) {
                 clearTimeout(safetyTimerRef.current);
                 safetyTimerRef.current = null;
@@ -324,8 +323,8 @@ export default function SlotMachinePage({ onBack }: SlotMachinePageProps) {
           />
         </div>
 
-        {/* ── Controls packed immediately below reels ── */}
-        <div className="flex flex-col items-center mt-1 xs:mt-2 sm:mt-3 shrink-0">
+        {/* ── Controls — shrink-0 so they always have their natural height ── */}
+        <div className="flex flex-col items-center mt-1 xs:mt-2 shrink-0">
           <SpinControls />
           <BettingControls />
           <button
@@ -337,8 +336,8 @@ export default function SlotMachinePage({ onBack }: SlotMachinePageProps) {
           {balance === 0 && null}
         </div>
 
-        {/* ── Spacer — absorbs leftover height on tall screens ── */}
-        <div className="flex-1" />
+        {/* ── Bottom padding on tall screens ── */}
+        <div className="shrink-0 h-2 xs:h-3" />
       </main>
 
       <PaytableModal isOpen={isPaytableOpen} onClose={closePaytable} />

@@ -88,7 +88,7 @@ export default function BettingControls() {
           </p>
         </div>
       ) : editing ? (
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-1">
           <div className="flex items-center gap-2">
             <span className="font-orbitron text-neon-yellow font-bold text-lg">KES</span>
             <input
@@ -104,7 +104,10 @@ export default function BettingControls() {
               style={{ textShadow: '0 0 8px rgba(255,215,0,0.6)' }}
             />
           </div>
-          {error && <p className="text-red-400 text-xs font-orbitron">{error}</p>}
+          {error
+            ? <p className="text-red-400 text-xs font-orbitron">{error}</p>
+            : <p className="text-white/20 text-[10px] font-orbitron tracking-wider">MIN {MIN_BET} · MAX {MAX_BET.toLocaleString()}</p>
+          }
           <div className="flex gap-2">
             <button
               onClick={applyInput}
@@ -119,9 +122,6 @@ export default function BettingControls() {
               CANCEL
             </button>
           </div>
-          <p className="text-white/20 text-[10px] font-orbitron tracking-wider">
-            MIN KES {MIN_BET} · MAX KES {MAX_BET.toLocaleString()}
-          </p>
         </div>
       ) : (
         <div className="flex items-center gap-2 xs:gap-4">
