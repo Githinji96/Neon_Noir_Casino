@@ -119,12 +119,14 @@ async function openWithdrawModal(page: Page): Promise<void> {
  */
 async function verifyAuthenticatedSession(page: Page): Promise<void> {
 
-    const authenticated = await waitForAuthUI(page);
-
-    expect(
-        authenticated,
-        'Authentication must complete before testing deposit and withdrawal functionality'
-    ).toBe(true);
+    // waitForAuthUI returns void and throws on timeout — that throw is the
+    // failure signal. Capturing the return value and comparing to true always
+    // fails because the return type is void (undefined).
+    await waitForAuthUI(page).catch(() => {
+        throw new Error(
+            'Authentication must complete before testing deposit and withdrawal functionality'
+        );
+    });
 }
 
 // ============================================================
