@@ -1,7 +1,6 @@
 
 name: E2E Tests (Playwright)
 
-# Manually triggered from GitHub Actions
 on:
   workflow_dispatch:
     inputs:
@@ -15,7 +14,7 @@ on:
         default: dev
 
       spec:
-        description: 'Spec file to run (leave blank / select "all" to run all)'
+        description: 'Spec file to run'
         required: false
         type: choice
         options:
@@ -38,7 +37,7 @@ on:
         default: all
 
       project:
-        description: 'Playwright project (desktop | laptop | tablet | mobile | chromium-auth | live-tables | registration | all)'
+        description: 'Select Playwright project'
         required: false
         type: choice
         options:
@@ -54,6 +53,7 @@ on:
 
 jobs:
   e2e:
+    name: Playwright E2E Tests
     runs-on: ubuntu-latest
     timeout-minutes: 80
 
@@ -69,75 +69,313 @@ jobs:
       CI: 'true'
 
     steps:
+      # -----------------------------------------
+      # 1. Checkout selected branch
+      # -----------------------------------------
+
       - name: Checkout selected branch
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.branch }}
 
-      - name: Display selected branch
+      - name: Display execution configuration
         run: |
-          echo "Running Playwright tests on branch: ${{ inputs.branch }}"
-          git branch --show-current
+          echo "======================================"
+          echo "NEON NOIR CASINO - E2E TEST EXECUTION"
+          echo "======================================"
+          echo "Branch:  ${{ inputs.branch }}"
+          echo "Spec:    ${{ inputs.spec }}"
+          echo "Project: ${{ inputs.project }}"
+          echo "Commit:  $(git rev-parse --short HEAD)"
+          echo "======================================"
 
-      - name: Setup Node
+      # -----------------------------------------
+      # 2. Setup Node.js
+      # -----------------------------------------
+
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
+      # -----------------------------------------
+      # 3. Install dependencies
+      # -----------------------------------------
+
       - name: Install dependencies
         run: npm ci
+
+      # -----------------------------------------
+      # 4. Build application
+      # -----------------------------------------
 
       - name: Build app for preview
         run: npm run build
 
+      # -----------------------------------------
+      # 5. Verify Supabase configuration
+      # -----------------------------------------
+
       - name: Verify built app contains Supabase config
         run: |
           if grep -r "supabase.co" dist/ --include="*.js" -l | head -1 > /dev/null 2>&1; then
-            echo "Supabase URL found in build output"
+            echo "Supabase URL found in build output."
           else
-            echo "WARNING: Supabase URL not found in build."
+            echo "::warning::Supabase URL not found in build."
             echo "Check VITE_SUPABASE_URL secret."
           fi
+
+      # -----------------------------------------
+      # 6. Install Playwright browsers
+      # -----------------------------------------
 
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
 
+      # -----------------------------------------
+      # 7. Run Playwright tests
+      # -----------------------------------------
+
       - name: Run Playwright tests
+        id: playwright
         env:
           SPEC: ${{ inputs.spec }}
           PROJECT: ${{ inputs.project }}
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
+
         run: |
+          set -euo pipefail
+
+          SPEC="${SPEC:-all}"
+          PROJECT="${PROJECT:-all}"
+
           ARGS=()
 
+          # Select all suites or one individual suite
           if [ "$SPEC" != "all" ]; then
-            SPEC_PATH=$(find . -type f -name "$SPEC" \
-              -not -path "./node_modules/*" \
-              -not -path "./.git/*" \
-              | head -n 1)
+
+            SPEC_PATH=$(find ./e2e -type f -name "$SPEC" \
+              -not -path "*/node_modules/*" \
+              | sort | head -n 1)
+
             if [ -z "$SPEC_PATH" ]; then
-              echo "ERROR: Spec file '$SPEC' was not found."
+              echo "::error::Spec file '$SPEC' was not found."
               exit 1
             fi
+
             ARGS+=("$SPEC_PATH")
           fi
 
+          # Select Playwright project
           if [ "$PROJECT" != "all" ]; then
             ARGS+=("--project=$PROJECT")
           fi
 
-          echo "=================================="
+          echo "======================================"
           echo "EXECUTING PLAYWRIGHT TESTS"
-          echo "Spec:    ${SPEC}"
-          echo "Project: ${PROJECT}"
-          echo "=================================="
+          echo "Branch:  ${{ inputs.branch }}"
+          echo "Spec:    $SPEC"
+          echo "Project: $PROJECT"
+          echo "Retries: Configured in playwright.config.ts"
+          echo "======================================"
 
-          npx playwright test "${ARGS[@]}"
+          # Run with detailed console, HTML and JSON reports
+          set +e
 
-      - name: Upload Playwright report
+          npx playwright test "${ARGS[@]}" \
+            --reporter=list,html,json
+
+          TEST_EXIT_CODE=$?
+
+          set -e
+
+          echo "Playwright exit code: $TEST_EXIT_CODE"
+
+          exit "$TEST_EXIT_CODE"
+
+      # -----------------------------------------
+      # 8. Generate GitHub Actions test summary
+      # -----------------------------------------
+
+      - name: Generate Playwright Test Summary
+        if: always()
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+
+          const reportPath = 'test-results/results.json';
+          const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+
+          if (!fs.existsSync(reportPath)) {
+            fs.appendFileSync(
+              summaryPath,
+              '## Playwright Test Results\n\nJSON report not available. Check previous steps.\n'
+            );
+            process.exit(0);
+          }
+
+          const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+
+          const results = {
+            passed: [],
+            flaky: [],
+            failed: [],
+            skipped: []
+          };
+
+          function processSuites(suites, parentTitles = []) {
+            for (const suite of suites || []) {
+
+              const titles = suite.title
+                ? [...parentTitles, suite.title]
+                : parentTitles;
+
+              for (const spec of suite.specs || []) {
+
+                for (const test of spec.tests || []) {
+
+                  const attempts = test.results || [];
+                  const lastAttempt = attempts[attempts.length - 1];
+
+                  const project = test.projectName || 'unknown';
+
+                  const name =
+                    `[${project}] ${spec.file}:${spec.line} - ` +
+                    [...titles, spec.title].filter(Boolean).join(' › ');
+
+                  if (!lastAttempt) {
+                    results.skipped.push(name);
+                    continue;
+                  }
+
+                  const status = lastAttempt.status;
+
+                  if (status === 'passed') {
+
+                    const hadFailure = attempts
+                      .slice(0, -1)
+                      .some(result =>
+                        ['failed', 'timedOut', 'interrupted'].includes(result.status)
+                      );
+
+                    if (hadFailure) {
+                      results.flaky.push(name);
+                    } else {
+                      results.passed.push(name);
+                    }
+
+                  } else if (status === 'skipped') {
+                    results.skipped.push(name);
+
+                  } else {
+                    results.failed.push({
+                      name,
+                      error: lastAttempt.error?.message || status
+                    });
+                  }
+                }
+              }
+
+              processSuites(suite.suites, titles);
+            }
+          }
+
+          processSuites(report.suites);
+
+          const total =
+            results.passed.length +
+            results.flaky.length +
+            results.failed.length +
+            results.skipped.length;
+
+          let md = `
+          ## 🎰 Neon Noir Casino - Playwright Test Results
+
+          | Result | Count |
+          |---|---:|
+          | Passed | ${results.passed.length} |
+          | Flaky (passed on retry) | ${results.flaky.length} |
+          | Failed after retries | ${results.failed.length} |
+          | Skipped | ${results.skipped.length} |
+          | **Total** | **${total}** |
+
+          `;
+
+          if (results.failed.length) {
+            md += '\n### ❌ Failed Test Cases\n\n';
+
+            for (const test of results.failed) {
+              md += `- **${test.name}**\n`;
+              md += `  - Error: ${test.error.split('\n')[0]}\n`;
+            }
+          }
+
+          if (results.flaky.length) {
+            md += '\n### ⚠️ Flaky Tests (Passed on Retry)\n\n';
+
+            for (const name of results.flaky) {
+              md += `- ${name}\n`;
+            }
+          }
+
+          if (results.skipped.length) {
+            md += '\n### ⏭️ Skipped Tests\n\n';
+
+            for (const name of results.skipped) {
+              md += `- ${name}\n`;
+            }
+          }
+
+          if (results.failed.length === 0) {
+            md += '\n### ✅ No tests remained failed after retries.\n';
+          }
+
+          fs.appendFileSync(summaryPath, md);
+
+          console.log('======================================');
+          console.log('PLAYWRIGHT EXECUTION SUMMARY');
+          console.log('======================================');
+          console.log(`Passed: ${results.passed.length}`);
+          console.log(`Flaky:  ${results.flaky.length}`);
+          console.log(`Failed: ${results.failed.length}`);
+          console.log(`Skipped: ${results.skipped.length}`);
+          console.log(`Total:  ${total}`);
+          console.log('======================================');
+
+          if (results.failed.length) {
+            console.log('\nFAILED TEST CASES:');
+
+            for (const test of results.failed) {
+              console.log(`- ${test.name}`);
+              console.log(`  ${test.error}`);
+            }
+          }
+          NODE
+
+      # -----------------------------------------
+      # 9. Upload HTML report
+      # -----------------------------------------
+
+      - name: Upload Playwright HTML Report
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playwright-report-${{ inputs.branch }}
+          name: playwright-html-report-${{ inputs.branch }}
           path: playwright-report/
           retention-days: 14
+          if-no-files-found: warn
+
+      # -----------------------------------------
+      # 10. Upload test results and traces
+      # -----------------------------------------
+
+      - name: Upload Playwright Test Results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-test-results-${{ inputs.branch }}
+          path: test-results/
+          retention-days: 14
+          if-no-files-found: warn
