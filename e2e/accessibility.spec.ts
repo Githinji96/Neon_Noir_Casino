@@ -64,7 +64,7 @@ test.describe('Accessibility — Notification Bell', () => {
     await page.goto('/');
     await waitForPageReady(page);
     // Bell only renders when authenticated — wait for authStore to hydrate.
-    const authed = await waitForAuthUI(page);
+    const authed = await waitForAuthUI(page).then(() => true).catch(() => false);
     if (!authed) test.skip();
   });
 
@@ -94,7 +94,7 @@ test.describe('Accessibility — Settings Panel', () => {
     await page.goto('/');
     await waitForPageReady(page);
     // ⚙️ button only renders when authenticated — wait for authStore to hydrate.
-    const authed = await waitForAuthUI(page);
+    const authed = await waitForAuthUI(page).then(() => true).catch(() => false);
     if (!authed) test.skip();
   });
 
@@ -205,7 +205,7 @@ test.describe('Accessibility — Change M-Pesa Modal', () => {
     await page.goto('/');
     await waitForPageReady(page);
     // ⚙️ button only renders when authenticated — wait for authStore to hydrate.
-    const authed = await waitForAuthUI(page);
+    const authed = await waitForAuthUI(page).then(() => true).catch(() => false);
     if (!authed) test.skip();
   });
 

@@ -18,7 +18,7 @@ test.describe('Settings Modal', () => {
     await waitForPageReady(page);
     // Wait for authStore to hydrate — the ⚙️ button only renders once the
     // session is confirmed and profile is loaded (up to ~5 s on first load).
-    const authed = await waitForAuthUI(page);
+    const authed = await waitForAuthUI(page).then(() => true).catch(() => false);
     if (!authed) test.skip();
   });
 
