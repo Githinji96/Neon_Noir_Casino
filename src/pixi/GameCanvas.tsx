@@ -90,8 +90,9 @@ export default function GameCanvas({ gameId, animationSpeed = 'normal', onSpinCo
       const computedFromW = Math.floor((panelInnerWidth - COL_GAP * (COLS - 1)) / COLS);
 
       // Height cap: prevent reel grid from pushing controls off screen.
-      // Reserved: navbar ~48px, header+WinDisplay ~96px, controls ~240px, margins ~24px
-      const reservedPx = 408;
+      // Reserved: navbar ~48px, header+WinDisplay ~96px, controls ~290px
+      // (includes bet editor with SET/CANCEL visible), margins ~24px
+      const reservedPx = 458;
       const maxGridH = Math.max(80, window.innerHeight - reservedPx);
       const computedFromH = Math.floor((maxGridH - ROW_GAP * (ROWS - 1) - PANEL_PAD_Y * 2) / ROWS);
 

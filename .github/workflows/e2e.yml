@@ -290,16 +290,24 @@ jobs:
             results.failed.length +
             results.skipped.length;
 
+          const executed = results.passed.length + results.flaky.length + results.failed.length;
+          const passRate = executed > 0
+            ? ((results.passed.length + results.flaky.length) / executed * 100).toFixed(1)
+            : 'N/A';
+
           let md = `
           ## 🎰 Neon Noir Casino - Playwright Test Results
 
           | Result | Count |
           |---|---:|
-          | Passed | ${results.passed.length} |
-          | Flaky (passed on retry) | ${results.flaky.length} |
-          | Failed after retries | ${results.failed.length} |
-          | Skipped | ${results.skipped.length} |
+          | ✅ Passed | ${results.passed.length} |
+          | ⚠️ Flaky (passed on retry) | ${results.flaky.length} |
+          | ❌ Failed after retries | ${results.failed.length} |
+          | ⏭️ Skipped | ${results.skipped.length} |
           | **Total** | **${total}** |
+          | **Pass Rate** | **${passRate}%** |
+
+          > Pass rate = (passed + flaky) / (passed + flaky + failed) — skipped tests excluded.
 
           `;
 
@@ -337,11 +345,12 @@ jobs:
           console.log('======================================');
           console.log('PLAYWRIGHT EXECUTION SUMMARY');
           console.log('======================================');
-          console.log(`Passed: ${results.passed.length}`);
-          console.log(`Flaky:  ${results.flaky.length}`);
-          console.log(`Failed: ${results.failed.length}`);
-          console.log(`Skipped: ${results.skipped.length}`);
-          console.log(`Total:  ${total}`);
+          console.log(`Passed:   ${results.passed.length}`);
+          console.log(`Flaky:    ${results.flaky.length}`);
+          console.log(`Failed:   ${results.failed.length}`);
+          console.log(`Skipped:  ${results.skipped.length}`);
+          console.log(`Total:    ${total}`);
+          console.log(`Pass Rate: ${passRate}%`);
           console.log('======================================');
 
           if (results.failed.length) {
