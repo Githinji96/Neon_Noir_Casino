@@ -75,22 +75,35 @@ export default function GameCanvas({ gameId, animationSpeed = 'normal', onSpinCo
 
   const outerRef  = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [cellSize, setCellSize] = useState(60);
+  const [cellSize, setCellSize] = useState(36);
 
-  // Measure the outer wrapper width to derive cell size
+  // Measure the outer wrapper to derive cell size from width only.
+  // The wrapper is shrink-0 (content-sized), so height measurement is not useful.
+  // Height overflow is prevented by the reservedPx cap against window.innerHeight.
   useEffect(() => {
     const measure = () => {
       if (!outerRef.current) return;
+
+      // Width-based sizing
       const availableW = outerRef.current.clientWidth;
       const panelInnerWidth = availableW - PANEL_PAD_X * 2;
-      const computed = Math.floor((panelInnerWidth - COL_GAP * (COLS - 1)) / COLS);
+      const computedFromW = Math.floor((panelInnerWidth - COL_GAP * (COLS - 1)) / COLS);
+
+      // Height cap: prevent reel grid from pushing controls off screen.
+      // Reserved: navbar ~48px, header+WinDisplay ~96px, controls ~290px
+      // (includes bet editor with SET/CANCEL visible), margins ~24px
+      const reservedPx = 458;
+      const maxGridH = Math.max(80, window.innerHeight - reservedPx);
+      const computedFromH = Math.floor((maxGridH - ROW_GAP * (ROWS - 1) - PANEL_PAD_Y * 2) / ROWS);
+
       // Min 36px (Nokia 320px), max 72px (desktop)
-      setCellSize(Math.max(36, Math.min(72, computed)));
+      setCellSize(Math.max(36, Math.min(72, computedFromW, computedFromH)));
     };
     measure();
     const ro = new ResizeObserver(measure);
     if (outerRef.current) ro.observe(outerRef.current);
-    return () => ro.disconnect();
+    window.addEventListener('resize', measure);
+    return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
 
   const [spinningCols, setSpinningCols] = useState<boolean[]>(Array(COLS).fill(false));
@@ -160,7 +173,7 @@ export default function GameCanvas({ gameId, animationSpeed = 'normal', onSpinCo
   const panelW = gridW + PANEL_PAD_X * 2;
 
   return (
-    /* Outer: full-width for measurement, invisible */
+    /* Outer: full-width for measurement */
     <div ref={outerRef} className="w-full" style={{ maxWidth: 520 }}>
       {/* Inner panel: exact width, centered */}
       <div

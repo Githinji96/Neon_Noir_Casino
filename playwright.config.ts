@@ -24,10 +24,23 @@ const AUTH_STATE = 'e2e/.auth/auth-state.json';
 const BROWSER_CHANNEL = process.env.BROWSER_CHANNEL ?? 'msedge';
 const resolvedChannel = BROWSER_CHANNEL || undefined;
 
-/** Specs with their own dedicated projects — excluded from the 5 standard projects. */
-const DEDICATED_SPECS = [
-  '**/liveTables.spec.ts',   // live-tables project (60s timeout)
-  '**/registration.spec.ts', // registration project (no auth state)
+/** Specs excluded from the 4 viewport projects (desktop/laptop/tablet/mobile).
+ *
+ *  slot-betting: Real money bets. Running 5× across viewports deducts balance
+ *                5× per test — excluded from viewport projects, runs only on chromium-auth.
+ *  liveTables:   Needs 60s timeout for Supabase Realtime rounds.
+ *  registration: Needs empty storageState (no active auth session).
+ */
+const VIEWPORT_IGNORE = [
+  '**/liveTables.spec.ts',
+  '**/registration.spec.ts',
+  '**/slot-betting.spec.ts',
+];
+
+/** Specs excluded from chromium-auth (they have their own dedicated projects). */
+const CHROMIUM_AUTH_IGNORE = [
+  '**/liveTables.spec.ts',
+  '**/registration.spec.ts',
 ];
 
 export default defineConfig({
@@ -55,7 +68,16 @@ export default defineConfig({
     channel: resolvedChannel,
     storageState: AUTH_STATE,
     launchOptions: {
-      args: ['--disable-gpu', '--disable-gpu-compositing'],
+      args: [
+        '--disable-gpu',
+        '--disable-gpu-compositing',
+        '--disable-software-rasterizer',
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+        // Disable CSS animations/transitions — prevents browser crashes caused
+        // by Framer Motion's infinite boxShadow animations running without GPU.
+        '--animation-duration-scale=0',
+      ],
     },
   },
 
@@ -64,21 +86,21 @@ export default defineConfig({
     {
       name: 'desktop',
       use: { channel: resolvedChannel, viewport: { width: 1440, height: 900 } },
-      testIgnore: DEDICATED_SPECS,
+      testIgnore: VIEWPORT_IGNORE,
     },
 
     /* ── Laptop (1366×768) ────────────────────────────────────────── */
     {
       name: 'laptop',
       use: { channel: resolvedChannel, viewport: { width: 1366, height: 768 } },
-      testIgnore: DEDICATED_SPECS,
+      testIgnore: VIEWPORT_IGNORE,
     },
 
     /* ── Tablet (768×1024) ────────────────────────────────────────── */
     {
       name: 'tablet',
       use: { channel: resolvedChannel, viewport: { width: 768, height: 1024 } },
-      testIgnore: DEDICATED_SPECS,
+      testIgnore: VIEWPORT_IGNORE,
     },
 
     /* ── Mobile (390×844) ─────────────────────────────────────────── */
@@ -93,10 +115,12 @@ export default defineConfig({
         hasTouch: true,
         isMobile: true,
       },
-      testIgnore: DEDICATED_SPECS,
+      testIgnore: VIEWPORT_IGNORE,
     },
 
     /* ── chromium-auth (1440×900, authenticated) ──────────────────── */
+    /* slot-betting runs here — excluded from viewport projects to avoid  */
+    /* 5× real-money balance deductions, but runs once here on desktop.  */
     {
       name: 'chromium-auth',
       use: {
@@ -104,7 +128,7 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
         storageState: AUTH_STATE,
       },
-      testIgnore: DEDICATED_SPECS,
+      testIgnore: CHROMIUM_AUTH_IGNORE,
     },
 
     /* ── Live Tables — dedicated, 60s timeout ─────────────────────── */

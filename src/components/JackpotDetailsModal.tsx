@@ -68,7 +68,7 @@ export default function JackpotDetailsModal({ isOpen, onClose, onPlayNow }: Prop
 
           {/* Modal */}
           <motion.div
-            className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl"
+            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl"
             style={{
               background: 'linear-gradient(160deg, #0d0020 0%, #050010 100%)',
               border: '1px solid rgba(255,215,0,0.3)',
