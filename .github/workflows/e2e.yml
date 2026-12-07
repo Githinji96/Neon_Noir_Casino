@@ -12,51 +12,40 @@ on:
           - main
         default: dev
 
-<<<<<<< HEAD
       spec:
         description: 'Spec file to run'
         required: false
-=======
-      suite:
-        description: 'Select All Suites or an individual test suite'
-        required: true
->>>>>>> origin/main
         type: choice
         options:
           - all
-          - registration.spec.ts
-          - footer-legal.spec.ts
-          - home.spec.ts
-          - jackpots.spec.ts
-          - navigation.spec.ts
-          - responsiveness.spec.ts
-          - vip.spec.ts
           - accessibility.spec.ts
           - auth.spec.ts
           - deposit-withdraw.spec.ts
+          - footer-legal.spec.ts
+          - home.spec.ts
+          - jackpots.spec.ts
+          - liveTables.spec.ts
+          - navigation.spec.ts
           - notifications.spec.ts
+          - registration.spec.ts
+          - responsiveness.spec.ts
           - settings.spec.ts
           - slot-betting.spec.ts
           - slot.spec.ts
-          - liveTables.spec.ts
+          - vip.spec.ts
         default: all
 
       project:
-<<<<<<< HEAD
         description: 'Select Playwright project'
         required: false
-=======
-        description: 'Select Playwright project/device'
-        required: true
->>>>>>> origin/main
         type: choice
         options:
           - all
-          - chromium-auth
           - desktop
           - laptop
           - tablet
           - mobile
+          - chromium-auth
           - live-tables
           - registration
         default: all
@@ -68,34 +57,26 @@ jobs:
     timeout-minutes: 80
 
     env:
-      # Supabase configuration
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
-      # Test credentials
       TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
       TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
 
-      # Playwright configuration
       BROWSER_CHANNEL: ''
       BASE_URL: 'http://localhost:4173'
       CI: 'true'
 
     steps:
-<<<<<<< HEAD
       # -----------------------------------------
       # 1. Checkout selected branch
       # -----------------------------------------
 
-=======
-      # Checkout selected branch
->>>>>>> origin/main
       - name: Checkout selected branch
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.branch }}
 
-<<<<<<< HEAD
       - name: Display execution configuration
         run: |
           echo "======================================"
@@ -112,29 +93,11 @@ jobs:
       # -----------------------------------------
 
       - name: Setup Node.js
-=======
-      # Display execution configuration
-      - name: Display test configuration
-        run: |
-          echo "=================================="
-          echo "PLAYWRIGHT E2E TEST EXECUTION"
-          echo "=================================="
-          echo "Branch: ${{ inputs.branch }}"
-          echo "Suite: ${{ inputs.suite }}"
-          echo "Project: ${{ inputs.project }}"
-          echo "=================================="
-          git branch --show-current
-          git log -1 --oneline
-
-      # Setup Node
-      - name: Setup Node
->>>>>>> origin/main
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
-<<<<<<< HEAD
       # -----------------------------------------
       # 3. Install dependencies
       # -----------------------------------------
@@ -153,17 +116,6 @@ jobs:
       # 5. Verify Supabase configuration
       # -----------------------------------------
 
-=======
-      # Install dependencies
-      - name: Install dependencies
-        run: npm ci
-
-      # Build application
-      - name: Build app for preview
-        run: npm run build
-
-      # Verify Supabase configuration
->>>>>>> origin/main
       - name: Verify built app contains Supabase config
         run: |
           if grep -r "supabase.co" dist/ --include="*.js" -l | head -1 > /dev/null 2>&1; then
@@ -173,7 +125,6 @@ jobs:
             echo "Check VITE_SUPABASE_URL secret."
           fi
 
-<<<<<<< HEAD
       # -----------------------------------------
       # 6. Install Playwright browsers
       # -----------------------------------------
@@ -185,17 +136,10 @@ jobs:
       # 7. Run Playwright tests
       # -----------------------------------------
 
-=======
-      # Install Chromium
-      - name: Install Playwright browsers
-        run: npx playwright install chromium --with-deps
-
-      # Execute selected test suite and project
->>>>>>> origin/main
       - name: Run Playwright tests
         id: playwright
         env:
-          SUITE: ${{ inputs.suite }}
+          SPEC: ${{ inputs.spec }}
           PROJECT: ${{ inputs.project }}
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
@@ -209,7 +153,6 @@ jobs:
           ARGS=()
 
           # Select all suites or one individual suite
-<<<<<<< HEAD
           if [ "$SPEC" != "all" ]; then
 
             SPEC_PATH=$(find ./e2e -type f -name "$SPEC" \
@@ -218,49 +161,28 @@ jobs:
 
             if [ -z "$SPEC_PATH" ]; then
               echo "::error::Spec file '$SPEC' was not found."
-=======
-          if [ "$SUITE" != "all" ]; then
-            SPEC_PATH=$(find . -type f -name "$SUITE" \
-              -not -path "./node_modules/*" \
-              -not -path "./.git/*" \
-              | head -n 1)
-
-            if [ -z "$SPEC_PATH" ]; then
-              echo "ERROR: Test suite $SUITE was not found."
->>>>>>> origin/main
               exit 1
             fi
 
             ARGS+=("$SPEC_PATH")
           fi
 
-<<<<<<< HEAD
           # Select Playwright project
-=======
-          # Select all projects or one individual project
->>>>>>> origin/main
           if [ "$PROJECT" != "all" ]; then
             ARGS+=("--project=$PROJECT")
           fi
 
           echo "======================================"
           echo "EXECUTING PLAYWRIGHT TESTS"
-<<<<<<< HEAD
           echo "Branch:  ${{ inputs.branch }}"
           echo "Spec:    $SPEC"
           echo "Project: $PROJECT"
           echo "Retries: Configured in playwright.config.ts"
           echo "======================================"
-=======
-          echo "Suite: $SUITE"
-          echo "Project: $PROJECT"
-          echo "=================================="
->>>>>>> origin/main
 
           # Run with detailed console, HTML and JSON reports
           set +e
 
-<<<<<<< HEAD
           npx playwright test "${ARGS[@]}" \
             --reporter=list,html,json
 
@@ -422,11 +344,11 @@ jobs:
           console.log('======================================');
           console.log('PLAYWRIGHT EXECUTION SUMMARY');
           console.log('======================================');
-          console.log(`Passed:   ${results.passed.length}`);
-          console.log(`Flaky:    ${results.flaky.length}`);
-          console.log(`Failed:   ${results.failed.length}`);
-          console.log(`Skipped:  ${results.skipped.length}`);
-          console.log(`Total:    ${total}`);
+          console.log(`Passed:    ${results.passed.length}`);
+          console.log(`Flaky:     ${results.flaky.length}`);
+          console.log(`Failed:    ${results.failed.length}`);
+          console.log(`Skipped:   ${results.skipped.length}`);
+          console.log(`Total:     ${total}`);
           console.log(`Pass Rate: ${passRate}%`);
           console.log('======================================');
 
@@ -465,16 +387,3 @@ jobs:
           path: test-results/
           retention-days: 14
           if-no-files-found: warn
-=======
-      # Upload reports even when tests fail
-      - name: Upload Playwright report
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: playwright-report-${{ inputs.branch }}-${{ inputs.suite }}-${{ inputs.project }}
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 14
-          if-no-files-found: ignore
->>>>>>> origin/main
