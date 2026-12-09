@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import BottomNav from '../components/BottomNav';
+import { usePageMeta } from '../hooks/usePageMeta';
 import WeeklyCashbackCard from '../components/WeeklyCashbackCard';
 import WeeklyCashbackHistory from '../components/WeeklyCashbackHistory';
 import { useAuthStore } from '../store/authStore';
@@ -17,6 +18,10 @@ interface LeaderboardEntry {
 }
 
 export default function VIPPage() {
+  usePageMeta(
+    'VIP Club — Neon Noir Casino',
+    'Earn points, unlock exclusive rewards, and rise through Bronze to Diamond tiers in the Neon Noir VIP Club.',
+  );
   const { user, loading: authLoading } = useAuthStore();
   const { totalPoints, monthlyPoints, currentTier, loadVIP } = useVIPStore();
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);

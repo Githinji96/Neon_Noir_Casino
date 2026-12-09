@@ -403,16 +403,6 @@ export default function LuckyWheelGame({
     (outcome?.segment_index ?? 0) % SEGMENT_COLORS.length
   ];
 
-  const resultContent = showResult ? (
-    <ResultOverlay
-      label={outcome!.label}
-      multiplier={outcome!.multiplier}
-      stake={stake}
-      grossPayout={grossPayout!}
-      segmentColor={segmentColor}
-    />
-  ) : undefined;
-
   return (
     <MiniGameLayout
       gameId={gameId}
@@ -420,7 +410,16 @@ export default function LuckyWheelGame({
       userId={userId}
       actionLabel={isSpinning ? 'SPINNING…' : roundPhase === 'processing' ? 'SPINNING…' : roundPhase === 'result' && !animDone ? 'SPINNING…' : 'SPIN'}
       onAction={handleAction}
-      resultContent={resultContent}
+      resultReady={animDone}
+      resultContent={showResult ? (
+        <ResultOverlay
+          label={outcome!.label}
+          multiplier={outcome!.multiplier}
+          stake={stake}
+          grossPayout={grossPayout!}
+          segmentColor={segmentColor}
+        />
+      ) : undefined}
     >
       {/* Screen-reader live region — visually hidden, doesn't affect layout */}
       <div

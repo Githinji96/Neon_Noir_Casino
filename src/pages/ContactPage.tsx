@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Navbar from '../components/Navbar';
 import { supabase } from '../lib/supabase';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 const SUPPORT_EMAIL = 'bonfacegithinji64@gmail.com';
 const FUNCTIONS_URL = (import.meta.env.VITE_SUPABASE_URL as string)
@@ -94,6 +95,10 @@ const FAQ_ITEMS = [
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ContactPage() {
+  usePageMeta(
+    'Contact Support — Neon Noir Casino',
+    'Reach the Neon Noir Casino support team by email, phone, or live chat. We respond within 24 hours.',
+  );
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>({ name: '', email: '', subject: '', message: '' });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});

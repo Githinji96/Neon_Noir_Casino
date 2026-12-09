@@ -348,11 +348,23 @@ export default function WithdrawalModal({ isOpen, onClose }: WithdrawalModalProp
                       <span className="text-white">{phoneDisplay}</span> after admin approval
                     </p>
                   </div>
-                  <button onClick={onClose}
-                    className="w-full py-3 rounded-xl font-orbitron text-sm font-bold tracking-widest text-black"
-                    style={{ background: 'linear-gradient(135deg, #FFD700, #FFA500)' }}>
-                    DONE
-                  </button>
+                  <div className="flex flex-col gap-2 w-full">
+                    <button
+                      onClick={() => {
+                        setStep('form');
+                        setAmount('');
+                        setErrorMsg('');
+                      }}
+                      className="w-full py-3 rounded-xl font-orbitron text-sm font-bold tracking-widest text-white border border-white/20 hover:bg-white/5 transition-all"
+                    >
+                      NEW WITHDRAWAL
+                    </button>
+                    <button onClick={onClose}
+                      className="w-full py-3 rounded-xl font-orbitron text-sm font-bold tracking-widest text-black"
+                      style={{ background: 'linear-gradient(135deg, #FFD700, #FFA500)' }}>
+                      DONE
+                    </button>
+                  </div>
                 </div>
               )}
 
