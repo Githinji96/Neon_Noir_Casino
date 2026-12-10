@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Navbar from '../components/Navbar';
 import BottomNav from '../components/BottomNav';
-import ParticleBackground from '../components/ParticleBackground';
+import { usePageMeta } from '../hooks/usePageMeta';
 import TableCard from '../components/live/TableCard';
 import AuthModal from '../components/AuthModal';
 import { useLiveTablesStore } from '../store/liveTablesStore';
@@ -11,7 +11,13 @@ import { useAuthStore } from '../store/authStore';
 import { useGameStore } from '../store/gameStore';
 import { GAME_CATEGORIES, type GameType, type LiveTable } from '../config/liveTablesData';
 
+const ParticleBackground = lazy(() => import('../components/ParticleBackground'));
+
 export default function LiveTablesPage() {
+  usePageMeta(
+    'Live Casino Tables — Neon Noir Casino',
+    'Play Roulette, Blackjack, and Baccarat with real dealers in real time at Neon Noir Casino.',
+  );
   const navigate = useNavigate();
   const [activeCategory, setActiveCategory] = useState<GameType | 'all'>('all');
   const [alertMsg, setAlertMsg] = useState('');
@@ -72,7 +78,7 @@ export default function LiveTablesPage() {
 
   return (
     <div className="relative bg-black min-h-screen">
-      <ParticleBackground />
+      <Suspense fallback={null}><ParticleBackground /></Suspense>
       <Navbar />
 
       <main className="pb-24 md:pb-10">

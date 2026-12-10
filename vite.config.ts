@@ -5,29 +5,51 @@ export default defineConfig({
   plugins: [react()],
 
   build: {
-    // Raise warning threshold
     chunkSizeWarningLimit: 800,
     // Target modern browsers — smaller output, better tree-shaking
     target: 'es2020',
-    // Disable source maps in production — smaller bundles, faster CI
+    // No source maps in production
     sourcemap: false,
-    // esbuild minifier (default): fastest and produces smallest output
     minify: 'esbuild',
     rollupOptions: {
       output: {
-        manualChunks: {
-          // Core React runtime — loaded on every page
-          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          // Animation library — used across most pages
-          'vendor-motion': ['framer-motion'],
-          // Charts — only admin pages (already lazy loaded)
-          'vendor-charts': ['recharts'],
-          // Supabase client
-          'vendor-supabase': ['@supabase/supabase-js'],
-          // Form handling
-          'vendor-forms': ['react-hook-form', '@hookform/resolvers', 'zod'],
-          // State management
-          'vendor-state': ['zustand'],
+        manualChunks(id) {
+          // ── Vendor splits ────────────────────────────────────────────────
+          // React runtime — every page needs this, keep it one chunk
+          if (id.includes('node_modules/react/') ||
+              id.includes('node_modules/react-dom/') ||
+              id.includes('node_modules/react-router-dom/') ||
+              id.includes('node_modules/scheduler/')) {
+            return 'vendor-react';
+          }
+          // Framer Motion — used by many pages but not in the critical path
+          if (id.includes('node_modules/framer-motion/')) {
+            return 'vendor-motion';
+          }
+          // Supabase — needed once auth resolves
+          if (id.includes('node_modules/@supabase/')) {
+            return 'vendor-supabase';
+          }
+          // State management — tiny, keep with react
+          if (id.includes('node_modules/zustand/')) {
+            return 'vendor-state';
+          }
+          // Form handling — only auth/admin pages
+          if (id.includes('node_modules/react-hook-form/') ||
+              id.includes('node_modules/@hookform/') ||
+              id.includes('node_modules/zod/')) {
+            return 'vendor-forms';
+          }
+          // Recharts — ONLY used in admin pages (lazy loaded).
+          // Do NOT put in manualChunks here: Rollup will include it in the
+          // main chunk if any eager import transitively references it.
+          // Leaving it out lets Rollup split it automatically with the
+          // admin page chunks that actually import it.
+          if (id.includes('node_modules/recharts/') ||
+              id.includes('node_modules/d3') ||
+              id.includes('node_modules/victory-')) {
+            return 'vendor-charts';
+          }
         },
       },
     },
@@ -38,7 +60,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     css: true,
-    // Exclude Playwright e2e specs — those are run by `npm run test:e2e`, not vitest
     exclude: ['node_modules/**', 'dist/**', 'e2e/**'],
   },
 });

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Navbar from '../components/Navbar';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 // ─── FAQ Data ─────────────────────────────────────────────────────────────────
 
@@ -357,6 +358,10 @@ function CategoryTab({
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function FAQPage() {
+  usePageMeta(
+    'FAQ — Neon Noir Casino',
+    'Answers to common questions about accounts, deposits, withdrawals, games, and responsible gambling at Neon Noir Casino.',
+  );
   const [activeCategory, setActiveCategory] = useState(FAQ_CATEGORIES[0].id);
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const [search, setSearch] = useState('');

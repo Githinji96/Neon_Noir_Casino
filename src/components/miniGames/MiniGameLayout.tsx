@@ -36,6 +36,10 @@ export interface MiniGameLayoutProps {
   onAction: (stake: number) => void;
   children?: React.ReactNode;
   resultContent?: React.ReactNode;
+  /** When true, the result panel and Play Again button are shown.
+   *  Games that have an animation (e.g. Lucky Wheel) set this only after
+   *  the animation completes. Defaults to true when roundPhase === 'result'. */
+  resultReady?: boolean;
 }
 
 function getBetStep(_minBet: number): number {
@@ -61,6 +65,7 @@ interface ControlsPanelProps {
   hasActed:        boolean;
   payout:          number | null;
   resultContent:   React.ReactNode;
+  showResultPanel: boolean;
   onDecrement:     () => void;
   onIncrement:     () => void;
   onStakeChange:   (v: number) => void;
@@ -72,7 +77,7 @@ interface ControlsPanelProps {
 function ControlsPanel({
   config, stake, submittedStake, betError, isProcessing, isRestricted, isActionDisabled,
   actionLabel, balance, roundPhase, roundError, hasActed,
-  payout, resultContent, onDecrement, onIncrement, onStakeChange,
+  payout, resultContent, showResultPanel, onDecrement, onIncrement, onStakeChange,
   onAction, onReset, onSetHasActed,
 }: ControlsPanelProps) {
   // Local display string so user can freely type without the field snapping back
@@ -251,7 +256,7 @@ function ControlsPanel({
       )}
 
       {/* Result */}
-      {roundPhase === 'result' && (
+      {showResultPanel && (
         <div
           className="mx-3 mb-3 rounded-xl p-3 flex flex-col items-center gap-2"
           style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(168,85,247,0.3)', boxShadow: resultGlow }}
@@ -329,7 +334,7 @@ function ControlsPanel({
 // Main layout  (v2 — editable bet input, +1/-1 steps)
 // ---------------------------------------------------------------------------
 export default function MiniGameLayout({
-  gameId, config, userId, actionLabel, onAction, children, resultContent,
+  gameId, config, userId, actionLabel, onAction, children, resultContent, resultReady,
 }: MiniGameLayoutProps) {
   const roundPhase   = useMiniGameStore((s) => s.roundPhase);
   const currentRound = useMiniGameStore((s) => s.currentRound);
@@ -354,6 +359,9 @@ export default function MiniGameLayout({
   // Use the stake that was actually submitted for this round, not the current
   // UI input value — these can differ if the user changed the bet after submitting.
   const submittedStake = currentRound?.stake ?? stake;
+  // resultReady: when explicitly provided, gates the result panel.
+  // Undefined means the game hasn't opted in — show result as soon as phase === 'result'.
+  const showResultPanel = roundPhase === 'result' && (resultReady === undefined ? true : resultReady);
 
   useEffect(() => { if (roundPhase === 'idle') setHasActed(false); }, [roundPhase]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -376,6 +384,7 @@ export default function MiniGameLayout({
   const controlsProps: ControlsPanelProps = {
     config, stake, betError, isProcessing, isRestricted, isActionDisabled,
     actionLabel, balance, roundPhase, roundError, hasActed, payout, resultContent,
+    showResultPanel,
     onDecrement: handleDecrement,
     onIncrement: handleIncrement,
     onStakeChange: handleStakeChange,

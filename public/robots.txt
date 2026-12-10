@@ -1,0 +1,29 @@
+# Neon Noir Casino — robots.txt
+# https://www.robotstxt.org/robotstxt.html
+
+User-agent: *
+
+# Public pages — allow all crawlers
+Allow: /
+Allow: /jackpots
+Allow: /live-tables
+Allow: /vip
+Allow: /contact
+Allow: /faq
+Allow: /privacy-policy
+Allow: /terms
+
+# Auth flows — not useful in search results
+Disallow: /auth/
+
+# Authenticated player areas
+Disallow: /slot
+Disallow: /notifications
+
+# Admin panel — private
+Disallow: /admin/
+
+# Supabase edge functions / API
+Disallow: /functions/
+
+Sitemap: /sitemap.xml

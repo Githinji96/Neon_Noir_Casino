@@ -1,17 +1,25 @@
-import { useEffect } from 'react';
+import { useEffect, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import BottomNav from '../components/BottomNav';
-import ParticleBackground from '../components/ParticleBackground';
-import NeonFlareBackground from '../components/NeonFlareBackground';
 import ProgressiveJackpotsSection from './ProgressiveJackpotsSection';
 import JackpotWinModal from '../components/JackpotWinModal';
 import { useJackpotStore } from '../store/jackpotStore';
 import MiniJackpotGamesSection from '../components/miniGames/MiniJackpotGamesSection';
 import { useMiniGameStore } from '../store/miniGameStore';
+import { usePageMeta } from '../hooks/usePageMeta';
+
+// Background animations are decorative — lazy-load so they don't block
+// the LCP element (the jackpot heading + cards).
+const ParticleBackground  = lazy(() => import('../components/ParticleBackground'));
+const NeonFlareBackground = lazy(() => import('../components/NeonFlareBackground'));
 
 
 export default function JackpotsPage() {
+  usePageMeta(
+    'Progressive Jackpots — Neon Noir Casino',
+    'Spin for life-changing progressive jackpot prizes. Every bet grows the pool at Neon Noir Casino.',
+  );
   const navigate = useNavigate();
   const pendingWin = useJackpotStore((s) => s.pendingWin);
   const clearPendingWin = useJackpotStore((s) => s.clearPendingWin);
@@ -31,8 +39,10 @@ export default function JackpotsPage() {
 
   return (
     <div className="relative bg-black min-h-screen overflow-x-hidden">
-      <ParticleBackground />
-      <NeonFlareBackground />
+      <Suspense fallback={null}>
+        <ParticleBackground />
+        <NeonFlareBackground />
+      </Suspense>
       <Navbar />
       <main className="pb-24 md:pb-8">
         {/* Page header */}

@@ -62,13 +62,18 @@ const FALLBACK_CONFIGS: Record<string, MiniGameConfig> = {
     id: 'fallback-lucky-wheel', game_id: 'lucky-wheel', enabled: true,
     min_bet: 10, max_bet: 1000, maintenance: false,
     prize_tiers: [
-      { label: 'No Win', multiplier: 0.0,  probability: 0.30, symbol: '💫' },
-      { label: '0.5x',   multiplier: 0.5,  probability: 0.25, symbol: '⭐' },
-      { label: '1x',     multiplier: 1.0,  probability: 0.20, symbol: '🌟' },
-      { label: '2x',     multiplier: 2.0,  probability: 0.14, symbol: '✨' },
-      { label: '5x',     multiplier: 5.0,  probability: 0.07, symbol: '💎' },
-      { label: '10x',    multiplier: 10.0, probability: 0.03, symbol: '👑' },
-      { label: '25x',    multiplier: 25.0, probability: 0.01, symbol: '🏆' },
+      // RTP = 0.10×0 + 0.25×0.2 + 0.22×0.3 + 0.18×0.5 + 0.12×1.0
+      //       + 0.08×2.0 + 0.035×5.0 + 0.013×10.0 + 0.002×25.0
+      //     = 0.841 (84.1%) — house edge 15.9%
+      { label: 'No Win', multiplier: 0.0,  probability: 0.100, symbol: '❌' },
+      { label: '0.2x',   multiplier: 0.2,  probability: 0.250, symbol: '💫' },
+      { label: '0.3x',   multiplier: 0.3,  probability: 0.220, symbol: '⭐' },
+      { label: '0.5x',   multiplier: 0.5,  probability: 0.180, symbol: '🌟' },
+      { label: '1x',     multiplier: 1.0,  probability: 0.120, symbol: '✨' },
+      { label: '2x',     multiplier: 2.0,  probability: 0.080, symbol: '💎' },
+      { label: '*5',     multiplier: 5.0,  probability: 0.035, symbol: '🔥' },
+      { label: '10x',    multiplier: 10.0, probability: 0.013, symbol: '👑' },
+      { label: '25x',    multiplier: 25.0, probability: 0.002, symbol: '🏆' },
     ],
     outcome_probabilities: {}, game_specific_rules: {},
     created_at: '', updated_at: '',

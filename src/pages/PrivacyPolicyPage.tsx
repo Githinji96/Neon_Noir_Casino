@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Navbar from '../components/Navbar';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -101,6 +102,10 @@ function TableOfContents({ sections, activeId }: { sections: Section[]; activeId
 // ─── Privacy Policy Page ──────────────────────────────────────────────────────
 
 export default function PrivacyPolicyPage() {
+  usePageMeta(
+    'Privacy Policy — Neon Noir Casino',
+    'Read the Neon Noir Casino Privacy Policy to understand how we collect, use, and protect your personal data.',
+  );
   const [activeId, setActiveId] = useState('');
   const [showTop, setShowTop] = useState(false);
 

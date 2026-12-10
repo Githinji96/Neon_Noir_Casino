@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Navbar from '../components/Navbar';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -101,6 +102,10 @@ function TableOfContents({ sections, activeId }: { sections: Section[]; activeId
 // ─── Terms & Conditions Page ──────────────────────────────────────────────────
 
 export default function TermsAndConditionsPage() {
+  usePageMeta(
+    'Terms & Conditions — Neon Noir Casino',
+    'Read the Neon Noir Casino Terms and Conditions governing account registration, gameplay, and withdrawals.',
+  );
   const [activeId, setActiveId] = useState('');
   const [showTop, setShowTop] = useState(false);
 
