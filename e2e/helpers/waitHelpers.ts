@@ -82,7 +82,15 @@ export async function ensureAuthAndWait(page: Page): Promise<void> {
   }
 
   const supabase = createClient(supabaseUrl, supabaseKey);
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  let data: Awaited<ReturnType<typeof supabase.auth.signInWithPassword>>['data'];
+  let error: Awaited<ReturnType<typeof supabase.auth.signInWithPassword>>['error'];
+  try {
+    ({ data, error } = await supabase.auth.signInWithPassword({ email, password }));
+  } catch (networkErr) {
+    throw new Error(
+      `[ensureAuthAndWait] Network error reaching Supabase — check connectivity: ${networkErr}`
+    );
+  }
   if (error || !data.session) {
     throw new Error(`[ensureAuthAndWait] Re-authentication failed: ${error?.message ?? 'no session'}`);
   }
