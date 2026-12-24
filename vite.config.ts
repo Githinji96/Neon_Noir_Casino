@@ -61,5 +61,12 @@ export default defineConfig({
     setupFiles: ['./src/test-setup.ts'],
     css: true,
     exclude: ['node_modules/**', 'dist/**', 'e2e/**'],
+    env: {
+      // Provide dummy Supabase credentials for unit tests so createClient()
+      // doesn't throw "supabaseUrl is required" when test files transitively
+      // import src/lib/supabase.ts without mocking it first.
+      VITE_SUPABASE_URL: 'https://placeholder.supabase.co',
+      VITE_SUPABASE_ANON_KEY: 'placeholder-anon-key',
+    },
   },
 });
