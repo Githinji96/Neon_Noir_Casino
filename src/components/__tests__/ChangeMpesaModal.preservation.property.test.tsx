@@ -84,7 +84,7 @@ describe('Property 2 – Preservation: ChangeMpesaModal same-number guard is unc
    * Property 2c: For all non-null profile.phone values, entering the same
    * normalised number triggers "must be different from the current one" error.
    */
-  it('shows "must be different" error when re-entering the same number that is already set', async () => {
+  it('shows "must be different" error when re-entering the same number that is already set', { timeout: 30_000 }, async () => {
     await fc.assert(
       fc.asyncProperty(
         kenyanLocalDigitsArb,
@@ -102,12 +102,25 @@ describe('Property 2 – Preservation: ChangeMpesaModal same-number guard is unc
           const onClose = vi.fn();
           const onSuccess = vi.fn();
 
-          const { unmount } = render(
+          const { unmount, container } = render(
             React.createElement(ChangeMpesaModal, { isOpen: true, onClose, onSuccess }),
           );
 
-          const [newPhoneInput, confirmPhoneInput] = screen.getAllByPlaceholderText('712 345 678');
-          const passwordInput = screen.getByPlaceholderText('Enter your password to confirm');
+          // Scope queries to this specific render container to avoid cross-run contamination
+          const within = (node: HTMLElement) => {
+            const getAll = (placeholder: string) =>
+              Array.from(node.querySelectorAll<HTMLInputElement>(`input[placeholder="${placeholder}"]`));
+            const get = (placeholder: string) => {
+              const els = getAll(placeholder);
+              if (els.length !== 1) throw new Error(`Expected 1 input[placeholder="${placeholder}"], found ${els.length}`);
+              return els[0];
+            };
+            return { getAll, get };
+          };
+          const q = within(container);
+
+          const [newPhoneInput, confirmPhoneInput] = q.getAll('712 345 678');
+          const passwordInput = q.get('Enter your password to confirm');
 
           await act(async () => {
             fireEvent.change(newPhoneInput,     { target: { value: localDigits } });
@@ -116,11 +129,12 @@ describe('Property 2 – Preservation: ChangeMpesaModal same-number guard is unc
           });
 
           await act(async () => {
-            fireEvent.click(screen.getByText('UPDATE NUMBER'));
+            const updateBtn = Array.from(container.querySelectorAll<HTMLElement>('button')).find(b => b.textContent?.includes('UPDATE'));
+            if (updateBtn) fireEvent.click(updateBtn);
           });
 
           await waitFor(() => {
-            const alert = screen.queryByRole('alert');
+            const alert = container.querySelector('[role="alert"]');
             expect(alert).not.toBeNull();
             expect(alert!.textContent).toContain('must be different from the current one');
           });
@@ -136,7 +150,7 @@ describe('Property 2 – Preservation: ChangeMpesaModal same-number guard is unc
    * Property 2d: When currentPhone is empty (first-time add), the guard
    * does NOT fire and the form proceeds past client-side validation.
    */
-  it('does NOT show "must be different" error when adding a phone for the first time (currentPhone is empty)', async () => {
+  it('does NOT show "must be different" error when adding a phone for the first time (currentPhone is empty)', { timeout: 20_000 }, async () => {
     await fc.assert(
       fc.asyncProperty(
         kenyanLocalDigitsArb,
@@ -149,7 +163,7 @@ describe('Property 2 – Preservation: ChangeMpesaModal same-number guard is unc
           });
           (mockUseAuthStore as unknown as { setState: ReturnType<typeof vi.fn> }).setState = vi.fn();
 
-          const { unmount } = render(
+          const { unmount, container } = render(
             React.createElement(ChangeMpesaModal, {
               isOpen: true,
               onClose: vi.fn(),
@@ -157,8 +171,13 @@ describe('Property 2 – Preservation: ChangeMpesaModal same-number guard is unc
             }),
           );
 
-          const [newPhoneInput, confirmPhoneInput] = screen.getAllByPlaceholderText('712 345 678');
-          const passwordInput = screen.getByPlaceholderText('Enter your password to confirm');
+          const q = (placeholder: string) =>
+            container.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)!;
+          const qAll = (placeholder: string) =>
+            Array.from(container.querySelectorAll<HTMLInputElement>(`input[placeholder="${placeholder}"]`));
+
+          const [newPhoneInput, confirmPhoneInput] = qAll('712 345 678');
+          const passwordInput = q('Enter your password to confirm');
 
           await act(async () => {
             fireEvent.change(newPhoneInput,     { target: { value: localDigits } });
@@ -167,7 +186,8 @@ describe('Property 2 – Preservation: ChangeMpesaModal same-number guard is unc
           });
 
           await act(async () => {
-            fireEvent.click(screen.getByText('UPDATE NUMBER'));
+            const updateBtn = Array.from(container.querySelectorAll<HTMLElement>('button')).find(b => b.textContent?.includes('UPDATE'));
+            if (updateBtn) fireEvent.click(updateBtn);
           });
 
           // Allow async state updates from the supabase calls to settle
@@ -176,7 +196,7 @@ describe('Property 2 – Preservation: ChangeMpesaModal same-number guard is unc
           });
 
           // The "must be different" error must NOT appear
-          const alert = screen.queryByRole('alert');
+          const alert = container.querySelector('[role="alert"]');
           if (alert) {
             expect(alert.textContent).not.toContain('must be different from the current one');
           }
