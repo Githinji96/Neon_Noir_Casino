@@ -9,10 +9,12 @@ import { supabase } from '../lib/supabase';
 import { getTableChipValues, INITIAL_TABLES, type LiveTable } from '../config/liveTablesData';
 import { outcomeEngine, type RoundResult } from '../logic/outcomeEngine/outcomeEngine';
 import type { GameMode } from '../logic/outcomeEngine/outcomeConfig';
+import { useTranslation } from '../i18n/useTranslation';
 
 type GamePhase = 'betting' | 'locked' | 'result';
 
 export default function LiveTableRoom() {
+  const t = useTranslation();
   const { tableId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -260,7 +262,7 @@ export default function LiveTableRoom() {
         <p className="font-orbitron text-red-400 tracking-widest">TABLE NOT FOUND</p>
         <button onClick={() => navigate('/live-tables')}
           className="text-yellow-300 font-orbitron text-xs tracking-widest hover:underline">
-          ← BACK TO TABLES
+          {t.live_back}
         </button>
       </div>
     );
@@ -274,7 +276,7 @@ export default function LiveTableRoom() {
           data-testid="back-to-tables"
           onClick={() => navigate('/live-tables')}
           className="mb-4 font-orbitron text-xs text-gray-400 hover:text-white tracking-widest transition-colors">
-          ← LIVE TABLES
+          {t.live_back}
         </button>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
@@ -450,7 +452,7 @@ export default function LiveTableRoom() {
                   disabled={phase !== 'betting' || chips === 0 || (!!table && chips < table.minBet)}
                   className="flex-1 py-2.5 rounded-xl font-orbitron font-bold text-xs tracking-widest text-black transition-all active:scale-95 disabled:opacity-30"
                   style={{ background: `linear-gradient(135deg, ${accentColor}, ${accentColor}99)`, boxShadow: `0 0 14px ${accentColor}55` }}>
-                  PLACE BET
+                  {t.live_join}
                 </button>
               </div>
             </div>
@@ -510,11 +512,11 @@ export default function LiveTableRoom() {
                 <span className="text-white font-semibold">{table.name}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Players</span>
+                <span className="text-gray-500">{t.live_players}</span>
                 <span className="text-white">{table.currentPlayers}/{table.maxPlayers}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Min/Max Bet</span>
+                <span className="text-gray-500">{t.live_min_bet} / {t.live_max_bet}</span>
                 <span className="text-white">KES {table.minBet} – KES {table.maxBet.toLocaleString()}</span>
               </div>
             </div>

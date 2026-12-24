@@ -39,28 +39,33 @@ async function fillValidForm(page: Page, overrides: Partial<{
 
   // Helper: fill then blur (blur fires RHF's onBlur handler which re-validates)
   const fb = async (locator: Locator, value: string) => {
+    await locator.click();
     await locator.fill(value);
     await locator.blur();
   };
 
-  await fb(page.getByPlaceholder('John'),                  overrides.firstName ?? 'E2E');
+  await fb(page.getByPlaceholder('John'),                  overrides.firstName ?? 'ETest');
   await fb(page.getByPlaceholder('Doe'),                   overrides.lastName  ?? 'Player');
   await fb(page.getByPlaceholder('CyberPlayer99'),         overrides.username  ?? `Player${ts}`);
   await fb(page.getByPlaceholder('player@example.com'),   email);
   await fb(page.getByPlaceholder('712 345 678'),           overrides.phone     ?? '712345678');
 
-  // Date input: fill() alone doesn't fire React onChange, so dispatch events manually
+  // Date input: use React's nativeInputValueSetter + bubbling events.
+  // fill() alone doesn't trigger RHF's onChange on date inputs in Chromium.
+  // pressSequentially is locale-dependent (MMDDYYYY vs DDMMYYYY) and unreliable.
+  // The nativeSetter trick is what React's own test-utils use internally.
   const dobValue = overrides.dob ?? '1995-06-15';
   const dobInput = page.locator('input[type="date"]');
-  await dobInput.fill(dobValue);
+  await dobInput.scrollIntoViewIfNeeded();
   await page.evaluate((val) => {
     const el = document.querySelector('input[type="date"]') as HTMLInputElement;
     if (!el) return;
-    el.value = val;
-    ['input', 'change'].forEach((evt) =>
-      el.dispatchEvent(new Event(evt, { bubbles: true }))
-    );
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(el, val);
+    el.dispatchEvent(new Event('input',  { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
   }, dobValue);
+  await dobInput.focus();
   await dobInput.blur();
 
   // Password fields — scroll into view first
@@ -84,8 +89,15 @@ async function fillValidForm(page: Page, overrides: Partial<{
     }
   }
 
-  // Give RHF 400ms to revalidate everything before the caller reads isValid
-  await page.waitForTimeout(400);
+  // Give React one render cycle to flush the batched checkbox state updates
+  // before polling. Without this, the poll's first N iterations all see the
+  // pre-update state because dispatchEvent('change') schedules async batched
+  // updates that haven't been processed yet.
+  await page.waitForTimeout(600);
+
+  // Then poll until RHF marks the form valid (isValid → true → button enabled).
+  const _btn = page.getByRole('button', { name: /create account/i });
+  await expect(_btn).toBeEnabled({ timeout: 8_000 });
 
   await page.getByRole('button', { name: /create account/i }).scrollIntoViewIfNeeded();
   return { email };

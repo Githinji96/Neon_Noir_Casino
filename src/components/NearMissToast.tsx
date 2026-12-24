@@ -10,10 +10,11 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNearMissStore } from '../store/nearMissStore';
+import { useTranslation } from '../i18n/useTranslation';
 
 export default function NearMissToast() {
+  const t              = useTranslation();
   const activeMessage  = useNearMissStore((s) => s.activeMessage);
-  const activeGameName = useNearMissStore((s) => s.activeGameName);
   const duration       = useNearMissStore((s) => s.config.notificationDuration);
   const dismiss        = useNearMissStore((s) => s.dismissNotification);
   const navigate       = useNavigate();
@@ -53,7 +54,7 @@ export default function NearMissToast() {
                   className="font-orbitron text-xs font-bold tracking-widest uppercase"
                   style={{ color: '#FFD700', textShadow: '0 0 8px rgba(255,215,0,0.5)' }}
                 >
-                  Near {activeGameName ?? 'Jackpot'}
+                  {t.notif_near_miss_title}
                 </span>
               </div>
               <button
@@ -67,7 +68,7 @@ export default function NearMissToast() {
 
             {/* Message */}
             <p className="text-white/75 text-[12px] leading-relaxed">
-              {activeMessage}
+              {t.notif_near_miss_body}
             </p>
 
             {/* Footer row */}

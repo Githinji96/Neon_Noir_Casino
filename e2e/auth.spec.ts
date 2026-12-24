@@ -94,6 +94,9 @@ test.describe('Authentication — Login Page', () => {
   });
 
   test('correct credentials log in and redirect to home', async ({ page }) => {
+    // Extra time: after redirect, the home page opens Supabase Realtime which
+    // can keep the context alive longer during teardown.
+    test.setTimeout(60_000);
     // Clear ALL storage including storageState so we truly start fresh
     await page.context().clearCookies();
     await page.evaluate(() => {
@@ -105,7 +108,7 @@ test.describe('Authentication — Login Page', () => {
     await page.getByPlaceholder('player@example.com').fill(
       process.env.TEST_USER_EMAIL ?? ''
     );
-    await page.getByPlaceholder('Enter your password').fill(
+    await page.getByPlaceholder('Password').fill(
       process.env.TEST_USER_PASSWORD ?? ''
     );
     await page.getByRole('button', { name: /^sign in$/i }).click();
@@ -123,7 +126,7 @@ test.describe('Authentication — Login Page', () => {
     await page.getByPlaceholder('player@example.com').fill(
       process.env.TEST_USER_EMAIL ?? ''
     );
-    await page.getByPlaceholder('Enter your password').fill(
+    await page.getByPlaceholder('Password').fill(
       process.env.TEST_USER_PASSWORD ?? ''
     );
     await page.getByRole('button', { name: /^sign in$/i }).click();
@@ -143,7 +146,7 @@ test.describe('Authentication — Login Page', () => {
     await page.getByPlaceholder('player@example.com').fill(
       process.env.TEST_USER_EMAIL ?? ''
     );
-    await page.getByPlaceholder('Enter your password').fill(
+    await page.getByPlaceholder('Password').fill(
       process.env.TEST_USER_PASSWORD ?? ''
     );
     await page.getByRole('button', { name: /^sign in$/i }).click();

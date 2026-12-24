@@ -10,10 +10,12 @@ import { useLiveTablesStore } from '../store/liveTablesStore';
 import { useAuthStore } from '../store/authStore';
 import { useGameStore } from '../store/gameStore';
 import { GAME_CATEGORIES, type GameType, type LiveTable } from '../config/liveTablesData';
+import { useTranslation } from '../i18n/useTranslation';
 
 const ParticleBackground = lazy(() => import('../components/ParticleBackground'));
 
 export default function LiveTablesPage() {
+  const t = useTranslation();
   usePageMeta(
     'Live Casino Tables — Neon Noir Casino',
     'Play Roulette, Blackjack, and Baccarat with real dealers in real time at Neon Noir Casino.',
@@ -55,7 +57,7 @@ export default function LiveTablesPage() {
       return;
     }
     if (balance < table.minBet) {
-      setAlertMsg(`Insufficient balance. Minimum bet is KES ${table.minBet}.`);
+      setAlertMsg(`${t.error_insufficient_funds} ${t.live_min_bet}: KES ${table.minBet}`);
       return;
     }
     navigate(`/live-tables/${table.id}`, { state: { table } });
@@ -68,7 +70,7 @@ export default function LiveTablesPage() {
       // Re-read balance from store after auth state settles (signIn updates it)
       const currentBalance = useGameStore.getState().balance;
       if (currentBalance < pendingTable.minBet) {
-        setAlertMsg(`Insufficient balance. Minimum bet is KES ${pendingTable.minBet}.`);
+        setAlertMsg(`${t.error_insufficient_funds} ${t.live_min_bet}: KES ${pendingTable.minBet}`);
       } else {
         navigate(`/live-tables/${pendingTable.id}`, { state: { table: pendingTable } });
       }
@@ -86,7 +88,7 @@ export default function LiveTablesPage() {
         <div className="pt-10 pb-6 px-3 sm:px-6">
           <h1 className="font-orbitron font-bold text-2xl md:text-4xl tracking-widest text-white uppercase"
             style={{ textShadow: '0 0 20px rgba(255,100,100,0.5)' }}>
-            Live <span style={{ color: '#ff4466' }}>Casino</span> Tables
+            {t.live_title}
           </h1>
           <p className="text-gray-400 text-sm mt-2">Play with real dealers in real time</p>
 
@@ -151,7 +153,7 @@ export default function LiveTablesPage() {
                 <button
                   onClick={() => setAlertMsg('')}
                   className="text-white/40 hover:text-white text-xl leading-none shrink-0"
-                  aria-label="Dismiss"
+                  aria-label={t.close}
                 >
                   ×
                 </button>

@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import type { JackpotWin } from '../store/jackpotStore';
+import { useTranslation } from '../i18n/useTranslation';
 
 interface Props {
   win: JackpotWin;
@@ -37,6 +38,7 @@ function Confetti() {
 }
 
 export default function JackpotWinModal({ win, onClose }: Props) {
+  const t = useTranslation();
   const formatted = win.amount.toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -77,7 +79,7 @@ export default function JackpotWinModal({ win, onClose }: Props) {
 
           <div>
             <p className="font-orbitron text-xs text-white/40 tracking-[0.4em] uppercase mb-2">
-              JACKPOT WIN
+              {t.jackpot_win_modal_title}
             </p>
             <h2
               className="font-orbitron text-2xl font-bold text-white tracking-widest mb-1"
@@ -87,6 +89,9 @@ export default function JackpotWinModal({ win, onClose }: Props) {
           </div>
 
           {/* Amount */}
+          <p className="font-orbitron text-xs text-white/50 tracking-widest uppercase">
+            {t.jackpot_win_modal_amount}
+          </p>
           <motion.p
             className="font-orbitron font-bold text-5xl"
             style={{ color: '#FFD700', textShadow: '0 0 30px rgba(255,215,0,0.9)' }}
@@ -97,7 +102,7 @@ export default function JackpotWinModal({ win, onClose }: Props) {
           </motion.p>
 
           <p className="font-orbitron text-sm text-cyan-400 tracking-widest">
-            ADDED TO YOUR BALANCE
+            {t.jackpot_win_modal_body}
           </p>
 
           <button
@@ -108,7 +113,7 @@ export default function JackpotWinModal({ win, onClose }: Props) {
               boxShadow: '0 0 20px rgba(255,215,0,0.5)',
             }}
           >
-            COLLECT & CONTINUE
+            {t.confirm}
           </button>
         </motion.div>
       </motion.div>

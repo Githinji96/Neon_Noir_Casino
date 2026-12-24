@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore } from '../../store/gameStore';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export default function FreeSpinsBanner() {
+  const t = useTranslation();
   const freeSpinsRemaining = useGameStore((s) => s.freeSpinsRemaining);
   const freeSpinsTotalWin = useGameStore((s) => s.freeSpinsTotalWin);
   const isSpinning = useGameStore((s) => s.isSpinning);
@@ -44,7 +46,7 @@ export default function FreeSpinsBanner() {
                 transition={{ duration: 1.2, repeat: Infinity }}
                 className="text-xl font-bold tracking-widest text-cyan-300"
               >
-                🎰 FREE SPINS
+                🎰 {t.slot_free_spins}
               </motion.span>
               <span className="text-2xl font-extrabold text-purple-400 tracking-widest">
                 {freeSpinsRemaining} REMAINING
@@ -72,7 +74,7 @@ export default function FreeSpinsBanner() {
               className="rounded-2xl border border-cyan-400 bg-gray-900 px-10 py-8 flex flex-col items-center gap-4 shadow-[0_0_40px_#00ffff55]"
             >
               <h2 className="text-3xl font-extrabold tracking-widest text-cyan-300">
-                FREE SPINS COMPLETE!
+                {t.slot_free_spins_won}
               </h2>
               <p className="text-xl text-purple-300 font-semibold">
                 You won{' '}

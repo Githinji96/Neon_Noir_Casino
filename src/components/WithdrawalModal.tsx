@@ -257,7 +257,6 @@ export default function WithdrawalModal({ isOpen, onClose }: WithdrawalModalProp
                         setAmount(val);
                       }}
                       placeholder={`Min KES ${MIN_WITHDRAWAL}`}
-                      disabled={!hasVerifiedPhone}
                       className="rounded-xl px-4 py-4 text-sm text-white placeholder-gray-600 outline-none bg-white/5 border border-white/10 focus:border-red-400/60 disabled:opacity-40 disabled:cursor-not-allowed"
                     />
                     <div className="flex gap-2">
@@ -265,7 +264,7 @@ export default function WithdrawalModal({ isOpen, onClose }: WithdrawalModalProp
                         <button
                           key={v}
                           type="button"
-                          disabled={!hasVerifiedPhone || balance < v}
+                          disabled={balance < v}
                           onClick={() => setAmount(String(Math.min(v, balance, MAX_WITHDRAWAL)))}
                           className="flex-1 py-2 rounded-lg font-orbitron text-xs text-white/60 hover:text-white border border-white/10 hover:border-red-400/40 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
                         >
@@ -274,7 +273,7 @@ export default function WithdrawalModal({ isOpen, onClose }: WithdrawalModalProp
                       ))}
                     </div>
                     <button
-                      disabled={!hasVerifiedPhone || balance < MIN_WITHDRAWAL}
+                      disabled={balance < MIN_WITHDRAWAL}
                       onClick={() => setAmount(String(Math.min(balance, MAX_WITHDRAWAL).toFixed(2)))}
                       className="text-xs text-red-400 font-orbitron text-right hover:text-red-300 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                     >
@@ -286,7 +285,6 @@ export default function WithdrawalModal({ isOpen, onClose }: WithdrawalModalProp
 
                   <button
                     onClick={handleSubmit}
-                    disabled={!hasVerifiedPhone}
                     className="w-full py-3.5 rounded-xl font-orbitron text-sm font-bold tracking-widest text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                     style={{ background: 'linear-gradient(135deg, #ff4466, #cc2244)', boxShadow: '0 0 20px rgba(255,68,102,0.3)' }}
                   >

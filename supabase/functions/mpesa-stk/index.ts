@@ -1,5 +1,5 @@
 // Supabase Edge Function: M-Pesa STK Push + Status Query
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',

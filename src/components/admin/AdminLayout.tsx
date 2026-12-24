@@ -34,7 +34,7 @@ export default function AdminLayout() {
 
   return (
     <ToastProvider>
-      <div className="min-h-screen bg-gray-950 flex">
+      <div className="min-h-screen bg-[#0a0a0f] flex">
         <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
         {/* Main area — offset by sidebar on desktop */}

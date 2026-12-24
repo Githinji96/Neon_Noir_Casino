@@ -14,6 +14,7 @@ import {
   type Notification,
   type NotificationType,
 } from '../store/notificationStore';
+import { useTranslation } from '../i18n/useTranslation';
 
 const TYPE_COLORS: Record<NotificationType, string> = {
   WIN:        '#4ade80',
@@ -26,18 +27,9 @@ const TYPE_COLORS: Record<NotificationType, string> = {
   SYSTEM:     '#94a3b8',
 };
 
-const FILTER_TABS: { label: string; value: NotificationType | 'ALL' | 'UNREAD' }[] = [
-  { label: 'All',        value: 'ALL' },
-  { label: 'Unread',     value: 'UNREAD' },
-  { label: 'Wins',       value: 'WIN' },
-  { label: 'Jackpot',    value: 'JACKPOT' },
-  { label: 'Financial',  value: 'DEPOSIT' },
-  { label: 'VIP',        value: 'VIP' },
-  { label: 'Security',   value: 'SECURITY' },
-];
-
-function timeAgo(isoStr: string): string {
+function timeAgo(isoStr: string, justNowLabel: string): string {
   const diff = Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000);
+  if (diff < 10)    return justNowLabel;
   if (diff < 60)    return `${diff}s ago`;
   if (diff < 3600)  return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
@@ -48,10 +40,21 @@ function timeAgo(isoStr: string): string {
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
+  const t = useTranslation();
   const {
     notifications, unreadCount, loading,
     load, subscribe, markRead, markAllRead, deleteNotification,
   } = useNotificationStore();
+
+  const FILTER_TABS: { label: string; value: NotificationType | 'ALL' | 'UNREAD' }[] = [
+    { label: 'All',        value: 'ALL' },
+    { label: 'Unread',     value: 'UNREAD' },
+    { label: 'Wins',       value: 'WIN' },
+    { label: 'Jackpot',    value: 'JACKPOT' },
+    { label: 'Financial',  value: 'DEPOSIT' },
+    { label: 'VIP',        value: 'VIP' },
+    { label: 'Security',   value: 'SECURITY' },
+  ];
 
   const [filter, setFilter] = useState<NotificationType | 'ALL' | 'UNREAD'>('ALL');
   const [page, setPage] = useState(1);
@@ -105,7 +108,7 @@ export default function NotificationsPage() {
           <div>
             <p className="font-orbitron text-xs text-white/30 tracking-[0.3em] uppercase mb-0.5">Account</p>
             <h1 className="font-orbitron text-xl font-bold text-yellow-400 tracking-widest">
-              NOTIFICATIONS
+              {t.notif_title.toUpperCase()}
             </h1>
           </div>
           {unreadCount > 0 && (
@@ -113,7 +116,7 @@ export default function NotificationsPage() {
               onClick={() => markAllRead(user.id)}
               className="text-xs font-orbitron text-yellow-400/70 hover:text-yellow-400 transition-colors tracking-wider border border-yellow-400/20 rounded-full px-3 py-1.5 hover:border-yellow-400/40"
             >
-              Mark all read
+              {t.notif_mark_all_read}
             </button>
           )}
         </div>
@@ -146,7 +149,7 @@ export default function NotificationsPage() {
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
             <span className="text-4xl opacity-30">🔔</span>
-            <p className="font-orbitron text-sm text-white/25 tracking-widest">No notifications</p>
+            <p className="font-orbitron text-sm text-white/25 tracking-widest">{t.notif_empty}</p>
           </div>
         ) : (
           <div
@@ -192,7 +195,7 @@ export default function NotificationsPage() {
                         {notif.title}
                       </p>
                       <span className="text-[10px] text-white/25 font-orbitron shrink-0">
-                        {timeAgo(notif.created_at)}
+                        {timeAgo(notif.created_at, t.notif_just_now)}
                       </span>
                     </div>
                     <p className={`text-xs mt-0.5 leading-relaxed

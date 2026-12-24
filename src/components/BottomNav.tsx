@@ -13,6 +13,7 @@
  */
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { useTranslation } from '../i18n/useTranslation';
 
 interface NavItem {
   id:        string;
@@ -23,14 +24,6 @@ interface NavItem {
   protected: boolean;
   isSpin:    boolean;
 }
-
-const NAV_ITEMS: NavItem[] = [
-  { id: 'home',    label: 'Home',    icon: '🏠', path: '/',             protected: false, isSpin: false },
-  { id: 'promos',  label: 'Promos',  icon: '🎁', path: '/vip',          protected: false, isSpin: false },
-  { id: 'spin',    label: 'Spin',    icon: '🎰', path: '/slot',         protected: true,  isSpin: true  },
-  { id: 'history', label: 'History', icon: '📜', path: '/notifications', protected: false, isSpin: false },
-  { id: 'support', label: 'Support', icon: '💬', path: '/contact',      protected: false, isSpin: false },
-];
 
 /** Derive which nav item is active from the current pathname. */
 function getActiveId(pathname: string): string {
@@ -47,12 +40,22 @@ export default function BottomNav() {
   const navigate  = useNavigate();
   const user      = useAuthStore((s) => s.user);
   const activeId  = getActiveId(location.pathname);
+  const t         = useTranslation();
 
   // Pages where the bottom nav should not appear (immersive full-screen views)
   const hidden = ['/slot', '/live-tables/'].some((p) => location.pathname.startsWith(p))
     || location.pathname.startsWith('/admin');
 
   if (hidden) return null;
+
+  // NAV_ITEMS lives inside the component so labels re-render reactively when locale changes
+  const NAV_ITEMS: NavItem[] = [
+    { id: 'home',    label: t.nav_home,    icon: '🏠', path: '/',              protected: false, isSpin: false },
+    { id: 'promos',  label: t.nav_promos,  icon: '🎁', path: '/vip',           protected: false, isSpin: false },
+    { id: 'spin',    label: t.nav_spin,    icon: '🎰', path: '/slot',          protected: true,  isSpin: true  },
+    { id: 'history', label: t.nav_history, icon: '📜', path: '/notifications', protected: false, isSpin: false },
+    { id: 'support', label: t.nav_support, icon: '💬', path: '/contact',       protected: false, isSpin: false },
+  ];
 
   function handleClick(item: NavItem, e: React.MouseEvent) {
     if (item.isSpin) {
@@ -85,6 +88,7 @@ export default function BottomNav() {
       <div className="flex items-end justify-around px-1 pt-2 pb-1">
         {NAV_ITEMS.map((item) => {
           const isActive = activeId === item.id;
+          const label = item.label;
 
           if (item.isSpin) {
             return (
@@ -92,7 +96,7 @@ export default function BottomNav() {
                 key={item.id}
                 to={item.path}
                 onClick={(e) => handleClick(item, e)}
-                aria-label={item.label}
+                aria-label={label}
                 aria-current={isActive ? 'page' : undefined}
                 className="flex-1 flex flex-col items-center gap-0.5 -mt-5 outline-none focus-visible:outline-none"
               >
@@ -120,7 +124,7 @@ export default function BottomNav() {
                     color:     isActive ? '#FFD700' : 'rgba(255,255,255,0.5)',
                   }}
                 >
-                  {item.label}
+                  {label}
                 </span>
               </Link>
             );
@@ -130,7 +134,7 @@ export default function BottomNav() {
             <Link
               key={item.id}
               to={item.path}
-              aria-label={item.label}
+              aria-label={label}
               aria-current={isActive ? 'page' : undefined}
               className="flex-1 flex flex-col items-center gap-0.5 py-1 min-h-[44px] justify-center outline-none focus-visible:outline-none"
               style={{ minWidth: 44 }}
@@ -153,7 +157,7 @@ export default function BottomNav() {
                   transition: 'color 0.2s',
                 }}
               >
-                {item.label}
+                {label}
               </span>
             </Link>
           );

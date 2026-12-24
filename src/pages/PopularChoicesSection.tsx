@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { POPULAR_GAMES } from '../config/mockData';
+import { useTranslation } from '../i18n/useTranslation';
 
 interface PopularChoicesSectionProps {
   onGameClick: (id: string, title: string) => void;
@@ -14,6 +15,7 @@ const volatilityColor: Record<string, string> = {
 };
 
 export default function PopularChoicesSection({ onGameClick, sectionRef }: PopularChoicesSectionProps) {
+  const t = useTranslation();
   const [highlighted, setHighlighted] = useState(false);
 
   // Called externally via ref to trigger the brief heading glow
@@ -39,7 +41,7 @@ export default function PopularChoicesSection({ onGameClick, sectionRef }: Popul
           className="font-orbitron text-2xl font-bold tracking-widest uppercase transition-colors duration-300"
           style={{ color: highlighted ? '#FFD700' : '#fff', textShadow: highlighted ? '0 0 20px rgba(255,215,0,0.6)' : 'none' }}
         >
-          Popular Choices
+          {t.lobby_featured}
         </h2>
         <div
           className="mt-2 h-0.5 w-16 transition-all duration-300"

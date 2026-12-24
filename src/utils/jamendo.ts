@@ -60,9 +60,8 @@ export async function fetchTracks(tags?: string | string[], limit = 10): Promise
       }
 
       tracks = merged.sort(() => Math.random() - 0.5);
-      console.log(`[Jamendo] Loaded ${tracks.length} tracks (${tagList.join(', ')})`);
-    } catch (err) {
-      console.warn('[Jamendo] Failed to fetch tracks:', err);
+    } catch {
+      // Fetch failed — music unavailable, fail silently
     }
   })();
 
@@ -91,7 +90,6 @@ export function playMusic(volume = 0.3): void {
     });
 
     audio.addEventListener('error', () => {
-      console.warn('[Jamendo] Track error, skipping...');
       currentIndex = (currentIndex + 1) % tracks.length;
       loadAndPlay();
     });
@@ -109,9 +107,7 @@ function loadAndPlay(): void {
   audio.volume = isMuted ? 0 : defaultVolume;
   audio.load();
 
-  audio.play().catch((err) => {
-    console.warn('[Jamendo] Autoplay blocked:', err.message);
-  });
+  audio.play().catch(() => {});
 }
 
 export function stopMusic(): void {

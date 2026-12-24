@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import JackpotDetailsModal from '../components/JackpotDetailsModal';
 import { useJackpotStore } from '../store/jackpotStore';
 import { useAuthStore } from '../store/authStore';
+import { useTranslation } from '../i18n/useTranslation';
 
 interface HeroSectionProps {
   onPlayNow: () => void;
@@ -14,6 +15,7 @@ const formatJackpot = (value: number): string =>
 export default function HeroSection({ onPlayNow }: HeroSectionProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const { user: _user } = useAuthStore();
+  const t = useTranslation();
 
   // Use live jackpot amount from store (grows in real time)
   const jackpots = useJackpotStore((s) => s.jackpots);
@@ -49,10 +51,10 @@ export default function HeroSection({ onPlayNow }: HeroSectionProps) {
             className="font-orbitron font-bold text-3xl sm:text-4xl md:text-5xl text-white uppercase tracking-wider mb-3"
             style={{ textShadow: '0 0 20px #FFD700, 0 0 40px #FFD70080, 0 0 80px #FFD70040' }}
           >
-            UNLEASH THE NEON WIN
+            {t.lobby_hero_title}
           </h1>
           <p className="text-gray-300 text-base md:text-lg mb-6 tracking-wide">
-            The ultimate cyberpunk casino experience
+            {t.lobby_hero_subtitle}
           </p>
         </motion.div>
 
@@ -88,13 +90,13 @@ export default function HeroSection({ onPlayNow }: HeroSectionProps) {
             onClick={onPlayNow}
             className="btn-neon w-full sm:w-auto px-8 py-3 rounded-full font-orbitron font-bold text-sm tracking-widest uppercase"
           >
-            PLAY NOW
+            {t.lobby_play_now}
           </button>
           <button
             onClick={() => setDetailsOpen(true)}
             className="w-full sm:w-auto px-8 py-3 rounded-full font-orbitron font-bold text-sm tracking-widest uppercase border border-white text-white hover:bg-white/10 transition-colors duration-250"
           >
-            DETAILS
+            {t.lobby_details}
           </button>
         </motion.div>
 

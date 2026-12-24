@@ -135,12 +135,12 @@ test.describe('Accessibility — Login Page', () => {
 
   test('keyboard Tab moves focus from email to password', async ({ page }) => {
     const emailInput    = page.getByPlaceholder('player@example.com');
-    const passwordInput = page.getByPlaceholder('Enter your password');
+    const passwordInput = page.locator('input[type="password"]').first();
 
+    await expect(emailInput).toBeVisible({ timeout: 5_000 });
     await emailInput.focus();
     await page.keyboard.press('Tab');
-    await passwordInput.focus();
-    await expect(passwordInput).toBeFocused();
+    await expect(passwordInput).toBeFocused({ timeout: 5_000 });
   });
 
   test('SIGN IN button is reachable via keyboard', async ({ page }) => {
@@ -153,8 +153,8 @@ test.describe('Accessibility — Login Page', () => {
     const toggle = page.locator('button[type="button"]').filter({ hasText: /👁️|🙈/ }).first();
     await expect(toggle).toBeVisible();
     await toggle.click();
-    const input = page.getByPlaceholder('Enter your password');
-    await expect(input).toHaveAttribute('type', 'text');
+    // After clicking show, the password input switches from type="password" to type="text"
+    await expect(page.locator('input[autocomplete="new-password"]')).toHaveAttribute('type', 'text', { timeout: 5_000 });
   });
 
 });

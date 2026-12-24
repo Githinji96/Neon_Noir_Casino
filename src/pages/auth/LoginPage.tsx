@@ -9,8 +9,10 @@ import AuthButton from '../../components/auth/AuthButton';
 import AuthAlert from '../../components/auth/AuthAlert';
 import { loginSchema, type LoginFormData } from '../../services/authSchemas';
 import { useAuthStore } from '../../store/authStore';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export default function LoginPage() {
+  const t = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { signIn, signInWithOAuth } = useAuthStore();
@@ -53,16 +55,22 @@ export default function LoginPage() {
   // controlled-value cache) is the only technique that reliably defeats this.
   const emailInputRef    = useRef<HTMLInputElement | null>(null);
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
+  // Set to true as soon as the user (or a test) types in any field.
+  // Prevents the deferred autofill-defeat timers from wiping values that were
+  // legitimately entered before the timers fire.
+  const userHasTyped = useRef(false);
 
   // Merge react-hook-form's ref with our DOM ref so both work together
   const { ref: rhfEmailRef,    ...emailRegister    } = register('email', {
     onChange: () => {
+      userHasTyped.current = true;
       if (serverError) setServerError('');
       if (errors.email) clearErrors('email');
     },
   });
   const { ref: rhfPasswordRef, ...passwordRegister } = register('password', {
     onChange: () => {
+      userHasTyped.current = true;
       if (serverError) setServerError('');
       if (errors.password) clearErrors('password');
     },
@@ -72,12 +80,18 @@ export default function LoginPage() {
   // 400ms. The triple-fire covers browsers that inject at different points in
   // the page lifecycle. Using the native setter + a bubbling 'input' event
   // ensures React and react-hook-form both see the cleared value.
+  //
+  // Guard: skip clearing if the user has already typed into a field. This
+  // prevents Playwright (and fast human typists) from having their input wiped
+  // by the deferred timers that fire after programmatic fill.
   useEffect(() => {
     const nativeSetter = Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype, 'value'
     )?.set;
 
     function clearInputs() {
+      // If the user (or test) has already interacted, don't clear anything.
+      if (userHasTyped.current) return;
       for (const ref of [emailInputRef, passwordInputRef]) {
         const el = ref.current;
         if (!el || el.value === '') continue;
@@ -89,14 +103,17 @@ export default function LoginPage() {
     clearInputs();
     const t1 = setTimeout(clearInputs, 100);
     const t2 = setTimeout(clearInputs, 400);
-    // Also reset react-hook-form's internal state to match
-    const t3 = setTimeout(() => reset({ email: '', password: '' }), 50);
+    // Also reset react-hook-form's internal state to match (only if untouched)
+    const t3 = setTimeout(() => {
+      if (!userHasTyped.current) reset({ email: '', password: '' });
+    }, 50);
 
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Clear stale server error whenever the user edits either field
   const handleFieldChange = () => {
+    userHasTyped.current = true;
     if (serverError) setServerError('');
   };
 
@@ -107,17 +124,17 @@ export default function LoginPage() {
     setLoading(false);
     if (err) {
       const normalized = err.toLowerCase();
+      let key: keyof typeof t = 'error_generic';
       if (normalized.includes('invalid login credentials') || normalized.includes('invalid_credentials')) {
-        setServerError('Invalid email or password. Please try again.');
+        key = 'error_invalid_credentials';
       } else if (normalized.includes('email not confirmed')) {
-        setServerError('Please verify your email address before signing in.');
+        key = 'error_email_not_confirmed';
       } else if (normalized.includes('too many requests') || normalized.includes('rate limit')) {
-        setServerError('Too many attempts. Please wait a moment and try again.');
+        key = 'error_generic';
       } else if (normalized.includes('network') || normalized.includes('failed to fetch')) {
-        setServerError('Connection error. Please check your internet and try again.');
-      } else {
-        setServerError(err);
+        key = 'error_network';
       }
+      setServerError(t[key]);
     } else {
       if (from) {
         navigate(from.pathname, { state: from.state, replace: true });
@@ -128,20 +145,20 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthCard title="Welcome Back" subtitle="Sign in to your account to continue playing">
+    <AuthCard title={t.auth_welcome_back} subtitle={t.auth_sign_in_subtitle}>
       <form onSubmit={handleSubmit(onSubmit)} noValidate autoComplete="off" className="flex flex-col gap-4">
         {/* Session-expired message — shown once after inactivity logout */}
         {inactivityExpired && (
           <AuthAlert
             type="error"
-            message="Your session expired due to inactivity. Please sign in again."
+            message={t.error_session_expired}
           />
         )}
 
         {serverError && <AuthAlert type="error" message={serverError} />}
 
         <InputField
-          label="Email"
+          label={t.auth_email}
           type="text"
           inputMode="email"
           placeholder="player@example.com"
@@ -163,8 +180,8 @@ export default function LoginPage() {
         />
 
         <PasswordField
-          label="Password"
-          placeholder="Enter your password"
+          label={t.auth_password}
+          placeholder={t.auth_password}
           autoComplete="new-password"
           error={errors.password?.message}
           aria-invalid={!!errors.password}
@@ -188,25 +205,25 @@ export default function LoginPage() {
               {...register('rememberMe')}
               className="w-4 h-4 rounded accent-yellow-400"
             />
-            <span className="text-gray-400 text-xs">Remember me</span>
+            <span className="text-gray-400 text-xs">{t.auth_remember_me}</span>
           </label>
           <Link
             to="/auth/forgot-password"
             className="text-xs font-orbitron tracking-wider transition-colors"
             style={{ color: '#FFD700' }}
           >
-            Forgot Password?
+            {t.auth_forgot_password}
           </Link>
         </div>
 
         <AuthButton type="submit" loading={loading}>
-          SIGN IN
+          {t.auth_sign_in}
         </AuthButton>
 
         {/* Divider */}
         <div className="flex items-center gap-3 my-1">
           <div className="flex-1 h-px bg-white/10" />
-          <span className="text-gray-600 text-xs">OR</span>
+          <span className="text-gray-600 text-xs">{t.or}</span>
           <div className="flex-1 h-px bg-white/10" />
         </div>
 
@@ -242,10 +259,10 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-gray-500 text-xs mt-2">
-          Don't have an account?{' '}
+          {t.auth_modal_no_account}{' '}
           <Link to="/auth/signup" className="font-semibold transition-colors hover:opacity-80"
             style={{ color: '#FFD700' }}>
-            Sign Up
+            {t.auth_sign_up}
           </Link>
         </p>
       </form>

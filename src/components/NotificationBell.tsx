@@ -12,6 +12,7 @@ import {
   type Notification,
   type NotificationType,
 } from '../store/notificationStore';
+import { useTranslation } from '../i18n/useTranslation';
 
 // ── Type color map (Neon Noir palette) ──────────────────────
 const TYPE_COLORS: Record<NotificationType, string> = {
@@ -25,14 +26,6 @@ const TYPE_COLORS: Record<NotificationType, string> = {
   SYSTEM:     '#94a3b8',  // slate
 };
 
-function timeAgo(isoStr: string): string {
-  const diff = Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000);
-  if (diff < 60)       return `${diff}s ago`;
-  if (diff < 3600)     return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400)    return `${Math.floor(diff / 3600)}h ago`;
-  if (diff < 172800)   return 'Yesterday';
-  return new Date(isoStr).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' });
-}
 
 // ── Navigation targets by notification type ──────────────────
 const TARGET_MAP: Partial<Record<NotificationType, string>> = {
@@ -64,14 +57,25 @@ function NotificationItem({
   onRead,
   onDelete,
   onNavigate,
+  justNowLabel,
 }: {
   notif: Notification;
   onRead: (id: string) => void;
   onDelete: (id: string) => void;
   onNavigate: (url: string | null) => void;
+  justNowLabel: string;
 }) {
   const color = TYPE_COLORS[notif.type] ?? '#FFD700';
   const icon  = NOTIFICATION_ICONS[notif.type] ?? '🔔';
+
+  function timeAgo(isoStr: string): string {
+    const diff = Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000);
+    if (diff < 60)       return justNowLabel;
+    if (diff < 3600)     return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400)    return `${Math.floor(diff / 3600)}h ago`;
+    if (diff < 172800)   return 'Yesterday';
+    return new Date(isoStr).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' });
+  }
 
   function handleClick() {
     if (!notif.is_read) onRead(notif.id);
@@ -140,6 +144,7 @@ export default function NotificationBell() {
     load, subscribe, markRead, markAllRead, deleteNotification, clearNewFlag,
   } = useNotificationStore();
   const navigate = useNavigate();
+  const t = useTranslation();
 
   const [open, setOpen] = useState(false);
   const panelRef  = useRef<HTMLDivElement>(null);
@@ -190,7 +195,7 @@ export default function NotificationBell() {
       <button
         ref={buttonRef}
         onClick={() => setOpen((v) => !v)}
-        aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
+        aria-label={`${t.notif_title}${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
         aria-expanded={open}
         className="relative flex items-center justify-center w-8 h-8 text-gray-400 hover:text-white transition-colors"
       >
@@ -249,7 +254,7 @@ export default function NotificationBell() {
             >
               <div className="flex items-center gap-2">
                 <span className="font-orbitron text-xs font-bold text-white tracking-widest uppercase">
-                  Notifications
+                  {t.notif_title}
                 </span>
                 {unreadCount > 0 && (
                   <span
@@ -266,7 +271,7 @@ export default function NotificationBell() {
                     onClick={() => markAllRead(user.id)}
                     className="text-[10px] font-orbitron text-yellow-400/70 hover:text-yellow-400 transition-colors tracking-wider"
                   >
-                    Mark all read
+                    {t.notif_mark_all_read}
                   </button>
                 )}
                 <button
@@ -288,7 +293,7 @@ export default function NotificationBell() {
               ) : notifications.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-10 gap-2">
                   <BellIcon className="w-8 h-8 text-white/15" />
-                  <p className="font-orbitron text-xs text-white/25 tracking-wider">No notifications yet</p>
+                  <p className="font-orbitron text-xs text-white/25 tracking-wider">{t.notif_empty}</p>
                 </div>
               ) : (
                 notifications.map((notif) => (
@@ -297,6 +302,7 @@ export default function NotificationBell() {
                     notif={notif}
                     onRead={markRead}
                     onDelete={deleteNotification}
+                    justNowLabel={t.notif_just_now}
                     onNavigate={(url) => {
                       setOpen(false);
                       if (url) navigate(url);

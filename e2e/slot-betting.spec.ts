@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { waitForAuthUI } from './helpers/waitHelpers';
+import { waitForAuthUI, ensureAuthAndWait } from './helpers/waitHelpers';
 
 // Increase per-suite timeout — gotoSlot navigates to / first (12s auth wait)
 // then to /slot (1s loading). Each test action is fast once on the page.
@@ -8,8 +8,7 @@ test.setTimeout(90_000);
 
 async function gotoSlot(page: Page): Promise<void> {
   await page.goto('/');
-  await waitForAuthUI(page);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await ensureAuthAndWait(page);
   await page.goto('/slot?game=neon-jungle-fruits');
   await page.waitForURL(/\/slot(?:[/?#]|$)/, { timeout: 10_000 });
   await page.waitForFunction(
@@ -39,8 +38,30 @@ async function requireAffordableBet(page: Page): Promise<void> {
 
 /** Read the displayed balance using direct DOM evaluation (no locator). */
 async function getDisplayedBalance(page: Page): Promise<number> {
+  // Wait for the navbar balance to be non-zero (gameStore sync complete)
+  await page.waitForFunction(
+    () => {
+      const el = document.querySelector('[data-testid="navbar-balance"]');
+      if (!el) return false;
+      const m = el.textContent?.match(/KES\s*([\d,.]+[KM]?)/);
+      return !!m && m[1] !== '0.00';
+    },
+    { timeout: 8_000 }
+  ).catch(() => {});
+
   const raw = await page.evaluate(() => {
-    // WinDisplay: look for a span containing "KES" followed by digits near a "Balance" label
+    // Try navbar balance first (most reliable — always visible)
+    const navEl = document.querySelector('[data-testid="navbar-balance"]');
+    if (navEl) {
+      const m = navEl.textContent?.match(/KES\s*([\d,]+(?:\.\d{2})?K?)/);
+      if (m) {
+        const val = m[1].replace(/,/g, '');
+        // Handle abbreviated formats like "12.3K"
+        if (val.endsWith('K')) return String(parseFloat(val) * 1000);
+        return val;
+      }
+    }
+    // Fallback: scan main spans
     const spans = Array.from(document.querySelectorAll('main span'));
     for (const span of spans) {
       const m = span.textContent?.match(/KES\s*([\d,]+\.\d{2})/);
@@ -101,10 +122,10 @@ async function setBetTo(page: Page, targetKes: number): Promise<void> {
       input.dispatchEvent(new Event('change', { bubbles: true }));
     }, targetKes);
 
-    // Click SET or press Enter
+    // Click SET/CONFIRM or press Enter
     const setClicked = await page.evaluate(() => {
       const btns = Array.from(document.querySelectorAll('button'));
-      const setBtn = btns.find(b => /^set$/i.test(b.textContent?.trim() ?? ''));
+      const setBtn = btns.find(b => /^(set|confirm)$/i.test(b.textContent?.trim() ?? ''));
       if (setBtn) { (setBtn as HTMLButtonElement).click(); return true; }
       return false;
     });
@@ -232,16 +253,16 @@ async function openEditorAndType(page: Page, value: string): Promise<void> {
   }, value);
 }
 
-/** Click SET and require the editor to close. */
+/** Click SET/CONFIRM and require the editor to close. */
 async function clickSet(page: Page): Promise<void> {
   const clicked = await page.evaluate(() => {
     const button = Array.from(document.querySelectorAll('button'))
-      .find(b => /^set$/i.test(b.textContent?.trim() ?? ''));
+      .find(b => /^(set|confirm)$/i.test(b.textContent?.trim() ?? ''));
     if (!button) return false;
     (button as HTMLButtonElement).click();
     return true;
   });
-  expect(clicked, 'SET button should exist').toBe(true);
+  expect(clicked, 'SET/CONFIRM button should exist').toBe(true);
   await page.waitForFunction(
     () => document.querySelector('input[type="number"]') === null,
     { timeout: 3_000 }
@@ -388,9 +409,9 @@ test.describe('Slot Machine — Bet Placement', () => {
 
     await openEditorAndType(page, '0');
     await page.evaluate(() => {
-      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+      Array.from(document.querySelectorAll('button')).find(b => /^(set|confirm)$/i.test(b.textContent?.trim() ?? ''))?.click();
     });
-    await assertErrorText(page, /min is kes/i);
+    await assertErrorText(page, /below the minimum|min is kes/i);
   });
 
   test('custom bet input rejects negative values', async ({ page }) => {
@@ -399,9 +420,9 @@ test.describe('Slot Machine — Bet Placement', () => {
 
     await openEditorAndType(page, '-5');
     await page.evaluate(() => {
-      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+      Array.from(document.querySelectorAll('button')).find(b => /^(set|confirm)$/i.test(b.textContent?.trim() ?? ''))?.click();
     });
-    await assertErrorText(page, /min is kes/i);
+    await assertErrorText(page, /below the minimum|min is kes/i);
   });
 
   test('custom bet input rejects values above KES 10,000', async ({ page }) => {
@@ -410,9 +431,9 @@ test.describe('Slot Machine — Bet Placement', () => {
 
     await openEditorAndType(page, '999999');
     await page.evaluate(() => {
-      Array.from(document.querySelectorAll('button')).find(b => /^set$/i.test(b.textContent?.trim() ?? ''))?.click();
+      Array.from(document.querySelectorAll('button')).find(b => /^(set|confirm)$/i.test(b.textContent?.trim() ?? ''))?.click();
     });
-    await assertErrorText(page, /max is kes/i);
+    await assertErrorText(page, /exceeds the maximum|max is kes/i);
   });
 
   // ── SPIN button state ─────────────────────────────────────────────────────
@@ -492,13 +513,13 @@ test.describe('Slot Machine — Bet Placement', () => {
     const valAfterAlpha = await getEditorValue(page);
     expect(valAfterAlpha).toBe('');
 
-    // Click SET with an empty field — expect a validation error (empty is invalid)
+    // Click SET/CONFIRM with an empty field — expect a validation error (empty is invalid)
     await page.evaluate(() => {
       Array.from(document.querySelectorAll('button'))
-        .find(b => /^set$/i.test(b.textContent?.trim() ?? ''))
+        .find(b => /^(set|confirm)$/i.test(b.textContent?.trim() ?? ''))
         ?.click();
     });
-    await assertErrorText(page, /enter a valid/i);
+    await assertErrorText(page, /enter a valid|check the form/i);
 
     // Editor must stay open when there is a validation error
     await assertEditorOpen(page);

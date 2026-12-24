@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../lib/supabase';
 import { JACKPOT_CONFIGS } from '../logic/jackpot/jackpotConfig';
 import { useJackpotStore } from '../store/jackpotStore';
+import { useTranslation } from '../i18n/useTranslation';
 
 interface Props {
   isOpen: boolean;
@@ -19,6 +20,7 @@ interface RecentWinner {
 const MEGA = JACKPOT_CONFIGS.find((c) => c.id === 'mega-moolah-noir')!;
 
 export default function JackpotDetailsModal({ isOpen, onClose, onPlayNow }: Props) {
+  const t = useTranslation();
   const jackpots = useJackpotStore((s) => s.jackpots);
   const megaJackpot = jackpots.find((j) => j.id === 'mega-moolah-noir');
   const currentAmount = megaJackpot?.currentAmount ?? MEGA.baseAmount;
@@ -97,7 +99,7 @@ export default function JackpotDetailsModal({ isOpen, onClose, onPlayNow }: Prop
 
             {/* Current pool */}
             <div className="px-6 py-5 border-b border-white/10 text-center">
-              <p className="text-white/40 text-xs font-orbitron tracking-widest uppercase mb-2">Current Pool</p>
+              <p className="text-white/40 text-xs font-orbitron tracking-widest uppercase mb-2">{t.jackpot_prize_pool}</p>
               <motion.p
                 className="font-orbitron font-black text-4xl"
                 style={{
@@ -135,7 +137,7 @@ export default function JackpotDetailsModal({ isOpen, onClose, onPlayNow }: Prop
 
             {/* How it works */}
             <div className="px-6 py-5 border-b border-white/10">
-              <h3 className="text-white/60 text-xs font-orbitron tracking-widest uppercase mb-3">How It Works</h3>
+              <h3 className="text-white/60 text-xs font-orbitron tracking-widest uppercase mb-3">{t.jackpot_how_to_win}</h3>
               <ul className="space-y-2 text-sm text-white/60">
                 <li className="flex gap-2"><span className="text-[#FFD700]">→</span> Every spin contributes {contributionPct}% of your bet to the pool</li>
                 <li className="flex gap-2"><span className="text-[#FFD700]">→</span> Each spin has a small random chance to trigger the jackpot</li>
@@ -147,11 +149,11 @@ export default function JackpotDetailsModal({ isOpen, onClose, onPlayNow }: Prop
 
             {/* Recent winners */}
             <div className="px-6 py-5 border-b border-white/10">
-              <h3 className="text-white/60 text-xs font-orbitron tracking-widest uppercase mb-3">Recent Winners</h3>
+              <h3 className="text-white/60 text-xs font-orbitron tracking-widest uppercase mb-3">{t.jackpot_last_won}</h3>
               {loadingWinners ? (
-                <p className="text-white/30 text-sm">Loading...</p>
+                <p className="text-white/30 text-sm">{t.loading}</p>
               ) : recentWinners.length === 0 ? (
-                <p className="text-white/30 text-sm">No winners yet — be the first!</p>
+                <p className="text-white/30 text-sm">{t.leaderboard_empty}</p>
               ) : (
                 <div className="space-y-2">
                   {recentWinners.map((w, i) => (
@@ -184,13 +186,13 @@ export default function JackpotDetailsModal({ isOpen, onClose, onPlayNow }: Prop
                   boxShadow: '0 0 20px rgba(255,215,0,0.5)',
                 }}
               >
-                PLAY NOW
+                {t.jackpot_play_now}
               </button>
               <button
                 onClick={onClose}
                 className="px-6 py-3 rounded-xl font-orbitron font-bold text-sm tracking-widest text-white/60 border border-white/20 hover:border-white/40 hover:text-white transition-colors"
               >
-                CLOSE
+                {t.close}
               </button>
             </div>
           </motion.div>

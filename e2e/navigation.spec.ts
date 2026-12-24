@@ -13,7 +13,7 @@ test.describe('Navigation — public routes', () => {
   test('/live-tables renders the Live Tables page', async ({ page }) => {
     await page.goto('/live-tables');
     await waitForPageReady(page);
-    await expect(page.getByRole('heading', { name: /live.*casino.*tables/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /live.*tables/i })).toBeVisible();
   });
 
   test('/jackpots renders the Jackpots page', async ({ page }) => {
@@ -34,7 +34,7 @@ test.describe('Navigation — public routes', () => {
   test('/contact renders the Contact page', async ({ page }) => {
     await page.goto('/contact');
     await waitForPageReady(page);
-    await expect(page.getByRole('heading', { name: /contact support/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /contact us/i })).toBeVisible();
   });
 
   test('/privacy-policy renders the Privacy Policy page', async ({ page }) => {

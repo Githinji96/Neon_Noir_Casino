@@ -1,16 +1,11 @@
 import { motion } from 'framer-motion';
 import type { LiveTable } from '../../config/liveTablesData';
+import { useTranslation } from '../../i18n/useTranslation';
 
 interface TableCardProps {
   table: LiveTable;
   onJoin: (table: LiveTable) => void;
 }
-
-const STATUS_CONFIG = {
-  live:    { label: 'LIVE',    dot: 'bg-green-400',  text: 'text-green-400',  border: 'border-green-500/30' },
-  waiting: { label: 'WAITING', dot: 'bg-yellow-400', text: 'text-yellow-400', border: 'border-yellow-500/30' },
-  full:    { label: 'FULL',    dot: 'bg-red-400',    text: 'text-red-400',    border: 'border-red-500/30' },
-};
 
 const GAME_COLORS: Record<string, string> = {
   blackjack: '#00ff88',
@@ -20,6 +15,14 @@ const GAME_COLORS: Record<string, string> = {
 };
 
 export default function TableCard({ table, onJoin }: TableCardProps) {
+  const t = useTranslation();
+
+  const STATUS_CONFIG = {
+    live:    { label: t.live_status_open, dot: 'bg-green-400',  text: 'text-green-400',  border: 'border-green-500/30' },
+    waiting: { label: t.live_status_open, dot: 'bg-yellow-400', text: 'text-yellow-400', border: 'border-yellow-500/30' },
+    full:    { label: t.live_status_full, dot: 'bg-red-400',    text: 'text-red-400',    border: 'border-red-500/30' },
+  };
+
   const s = STATUS_CONFIG[table.status];
   const accentColor = GAME_COLORS[table.gameType] ?? '#FFD700';
   const isFull = table.status === 'full';
@@ -75,14 +78,14 @@ export default function TableCard({ table, onJoin }: TableCardProps) {
       <div className="flex items-center justify-between text-xs">
         {/* Players */}
         <div>
-          <p className="text-gray-500 text-[10px]">PLAYERS</p>
+          <p className="text-gray-500 text-[10px]">{t.live_players}</p>
           <p data-testid={`table-players-${table.id}`} className="text-white font-semibold">
             {table.currentPlayers}/{table.maxPlayers === Infinity ? '∞' : table.maxPlayers}
           </p>
         </div>
         {/* Bet range */}
         <div className="text-right">
-          <p className="text-gray-500 text-[10px]">BET RANGE</p>
+          <p className="text-gray-500 text-[10px]">{t.live_min_bet} / {t.live_max_bet}</p>
           <span data-testid={`table-bet-range-${table.id}`} className="text-white font-semibold">
             KES {table.minBet} – KES {table.maxBet.toLocaleString()}
           </span>
@@ -100,7 +103,7 @@ export default function TableCard({ table, onJoin }: TableCardProps) {
       {/* Join button */}
       <button
         data-testid={`join-table-${table.id}`}
-        aria-label={isFull ? `${table.name} is full` : `Join ${table.name}`}
+        aria-label={isFull ? `${table.name} ${t.live_status_full}` : `${t.live_join} ${table.name}`}
         onClick={() => !isFull && onJoin(table)}
         disabled={isFull}
         className="mt-auto w-full py-2.5 rounded-xl font-orbitron font-bold text-xs tracking-widest transition-all duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -110,7 +113,7 @@ export default function TableCard({ table, onJoin }: TableCardProps) {
           boxShadow: `0 0 14px ${accentColor}55`,
         } : { background: '#1a1a2e', color: '#666', border: '1px solid #333' }}
       >
-        {isFull ? 'TABLE FULL' : 'JOIN TABLE'}
+        {isFull ? t.live_status_full : t.live_join}
       </button>
     </motion.div>
   );

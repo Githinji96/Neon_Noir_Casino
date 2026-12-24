@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { VIEWPORTS, ViewportName } from './helpers/viewports';
+import { VIEWPORTS, type ViewportName } from './helpers/viewports';
 import { waitForPageReady, waitForAnimation } from './helpers/waitHelpers';
 
 async function checkNoHorizontalOverflow(page: Page): Promise<void> {

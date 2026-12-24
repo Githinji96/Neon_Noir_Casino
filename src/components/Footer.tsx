@@ -5,34 +5,11 @@ import DepositModal from './DepositModal';
 import WithdrawalModal from './WithdrawalModal';
 import { useAuthStore } from '../store/authStore';
 import { supabase } from '../lib/supabase';
+import { useTranslation } from '../i18n/useTranslation';
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
-
-const CASINO_LINKS = [
-  { label: 'Slots',                 path: '/' },
-  { label: 'Live Tables',           path: '/live-tables' },
-  { label: 'Progressive Jackpots',  path: '/jackpots' },
-  { label: 'VIP Club',              path: '/vip' },
-  { label: 'Leaderboard',           path: '/vip' },  // VIP page has the leaderboard section
-];
-
-const ACCOUNT_LINKS = [
-  { label: 'Login',                 path: '/auth/login' },
-  { label: 'Register',              path: '/auth/signup' },
-  { label: 'Deposit',               path: '/', action: 'deposit' },
-  { label: 'Withdraw',              path: '/', action: 'withdraw' },
-  { label: 'Responsible Gambling',  path: '/contact' },
-];
-
-const SUPPORT_LINKS = [
-  { label: 'Help Center',           path: '/contact' },
-  { label: 'FAQ',                   path: '/faq' },
-  { label: 'Contact Support',       path: '/contact' },
-  { label: 'Terms & Conditions',    path: '/terms' },
-  { label: 'Privacy Policy',        path: '/privacy-policy' },
-  { label: 'AML Policy',            path: '/contact' },
-  { label: 'Responsible Gambling',  path: '/contact' },
-];
+// Link arrays are now built reactively inside the component (see Footer fn below).
+// Kept here only as type reference.
 
 // ─── Social media profile URLs ────────────────────────────────────────────────
 // TO CONFIGURE: Replace each URL with the casino's actual social profile.
@@ -89,11 +66,11 @@ const SOCIAL: { label: string; href: string | null; icon: string; mode: 'stroke'
   },
 ];
 
-const BOTTOM_LINKS = [
-  { label: 'Cookies Policy', path: '/terms' },         // covered under Terms & Conditions
-  { label: 'Privacy',        path: '/privacy-policy' },
-  { label: 'Terms',          path: '/terms' },
-  { label: 'Sitemap',        path: '/contact' },        // no sitemap page — contact is closest
+const BOTTOM_LINKS_STATIC = [
+  { key: 'footer_cookies' as const, path: '/terms' },
+  { key: 'footer_privacy' as const, path: '/privacy-policy' },
+  { key: 'footer_terms' as const,   path: '/terms' },
+  { key: 'footer_sitemap' as const, path: '/contact' },
 ];
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -225,6 +202,36 @@ export default function Footer() {
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [_polling, setPolling] = useState(false);
   const { user } = useAuthStore();
+  const t = useTranslation();
+
+  // Reactive link arrays (must live inside the component to re-render on locale change)
+  const CASINO_LINKS = [
+    { label: t.footer_slots,              path: '/' },
+    { label: t.footer_live_tables,        path: '/live-tables' },
+    { label: t.footer_jackpots,           path: '/jackpots' },
+    { label: t.footer_vip_club,           path: '/vip' },
+    { label: t.footer_leaderboard,        path: '/vip' },
+  ];
+
+  const ACCOUNT_LINKS = [
+    { label: t.footer_login,                path: '/auth/login',  action: undefined },
+    { label: t.footer_register,             path: '/auth/signup', action: undefined },
+    { label: t.footer_deposit,              path: '/',            action: 'deposit' as const },
+    { label: t.footer_withdraw,             path: '/',            action: 'withdraw' as const },
+    { label: t.footer_responsible_gambling, path: '/contact',     action: undefined },
+  ];
+
+  const SUPPORT_LINKS = [
+    { label: t.footer_help_center, path: '/contact' },
+    { label: t.footer_faq,         path: '/faq' },
+    { label: t.footer_contact,     path: '/contact' },
+    { label: t.footer_terms,       path: '/terms' },
+    { label: t.footer_privacy,     path: '/privacy-policy' },
+    { label: t.footer_aml,         path: '/contact' },
+    { label: t.footer_responsible_gambling, path: '/contact' },
+  ];
+
+  const BOTTOM_LINKS = BOTTOM_LINKS_STATIC.map((l) => ({ label: t[l.key], path: l.path }));
 
   const errorId = 'newsletter-email-error';
   const inputInvalid = emailTouched && !!emailError;
@@ -297,8 +304,8 @@ export default function Footer() {
   }, []);
 
   function validateField(value: string): string {
-    if (!value.trim()) return 'Email address is required.';
-    if (!isValidEmail(value)) return 'Please enter a valid email address.';
+    if (!value.trim()) return t.footer_newsletter_required;
+    if (!isValidEmail(value)) return t.footer_newsletter_invalid;
     return '';
   }
 
@@ -342,16 +349,16 @@ export default function Footer() {
 
       if (success) {
         setSubscribed(true);
-        setSubscribeMessage('Subscription successful.');
+        setSubscribeMessage(t.footer_newsletter_success);
         setEmail('');
         setEmailTouched(false);
       } else {
-        setEmailError(data?.message ?? 'Something went wrong. Please try again.');
+        setEmailError(data?.message ?? t.error_generic);
       }
     } catch {
       // Network error → show success since email passed local validation
       setSubscribed(true);
-      setSubscribeMessage('Subscription successful.');
+      setSubscribeMessage(t.footer_newsletter_success);
       setEmail('');
       setEmailTouched(false);
     } finally {
@@ -388,8 +395,7 @@ export default function Footer() {
                 <p className="font-orbitron text-[10px] tracking-[0.4em] text-white/30 mt-0.5">CASINO</p>
               </div>
               <p className="text-white/40 text-sm leading-relaxed max-w-xs">
-                Experience next-generation online casino entertainment with premium slots, live tables,
-                progressive jackpots, and exclusive VIP rewards.
+                {t.footer_brand_desc}
               </p>
 
               {/* Social icons */}
@@ -398,12 +404,12 @@ export default function Footer() {
               </div>
 
               {/* Newsletter */}
-              <form onSubmit={handleSubscribe} className="flex flex-col gap-2 mt-1" noValidate aria-label="Newsletter subscription">
+              <form onSubmit={handleSubscribe} className="flex flex-col gap-2 mt-1" noValidate aria-label={t.footer_newsletter}>
                 <label
                   htmlFor="newsletter-email"
                   className="text-white/40 text-xs font-orbitron tracking-widest uppercase"
                 >
-                  Newsletter
+                  {t.footer_newsletter}
                 </label>
                 {subscribed ? (
                   <p role="status" className="text-[#FFD700] text-xs font-orbitron">✓ {subscribeMessage}</p>
@@ -434,12 +440,12 @@ export default function Footer() {
                       <button
                         type="submit"
                         disabled={submitting || (emailTouched && !!emailError)}
-                        aria-label={submitting ? 'Subscribing…' : 'Join newsletter'}
+                        aria-label={submitting ? t.footer_subscribing : t.footer_subscribe_aria}
                         className="px-3 py-2 rounded-lg font-orbitron text-xs text-black font-bold shrink-0
                           transition-all hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
                         style={{ background: 'linear-gradient(135deg,#FFD700,#FFA500)' }}
                       >
-                        {submitting ? '…' : 'JOIN'}
+                        {submitting ? '…' : t.footer_newsletter_join}
                       </button>
                     </div>
                     {/* Reserve min-height so the footer doesn't shift when the error appears */}
@@ -457,7 +463,7 @@ export default function Footer() {
 
             {/* Casino Games */}
             <div className="flex flex-col gap-3">
-              <h3 className="font-orbitron text-xs tracking-widest text-white/60 uppercase">Casino Games</h3>
+              <h3 className="font-orbitron text-xs tracking-widest text-white/60 uppercase">{t.footer_casino_games}</h3>
               <ul className="flex flex-col gap-2.5">
                 {CASINO_LINKS.map((l) => <FooterLink key={l.label} {...l} />)}
               </ul>
@@ -465,7 +471,7 @@ export default function Footer() {
 
             {/* Player Account */}
             <div className="flex flex-col gap-3">
-              <h3 className="font-orbitron text-xs tracking-widest text-white/60 uppercase">Player Account</h3>
+              <h3 className="font-orbitron text-xs tracking-widest text-white/60 uppercase">{t.footer_player_account}</h3>
               <ul className="flex flex-col gap-2.5">
                 {accountLinks.map((l) => <FooterLink key={l.label} label={l.label} path={l.path} onClick={l.onClick} />)}
               </ul>
@@ -473,7 +479,7 @@ export default function Footer() {
 
             {/* Support */}
             <div className="flex flex-col gap-3">
-              <h3 className="font-orbitron text-xs tracking-widest text-white/60 uppercase">Support</h3>
+              <h3 className="font-orbitron text-xs tracking-widest text-white/60 uppercase">{t.footer_support_col}</h3>
               <ul className="flex flex-col gap-2.5">
                 {SUPPORT_LINKS.map((l) => <FooterLink key={l.label} {...l} />)}
               </ul>
@@ -494,20 +500,19 @@ export default function Footer() {
                 <p className="font-orbitron text-[9px] tracking-[0.4em] text-white/30">CASINO</p>
               </div>
               <p className="text-white/40 text-sm leading-relaxed">
-                Experience next-generation online casino entertainment with premium slots, live tables,
-                progressive jackpots, and exclusive VIP rewards.
+                {t.footer_brand_desc}
               </p>
               <div className="flex gap-2 flex-wrap">
                 {SOCIAL.map((s) => <SocialIcon key={s.label} {...s} />)}
               </div>
 
               {/* Newsletter — mobile */}
-              <form onSubmit={handleSubscribe} className="flex flex-col gap-2" noValidate aria-label="Newsletter subscription">
+              <form onSubmit={handleSubscribe} className="flex flex-col gap-2" noValidate aria-label={t.footer_newsletter}>
                 <label
                   htmlFor="newsletter-email-mobile"
                   className="text-white/40 text-xs font-orbitron tracking-widest uppercase"
                 >
-                  Newsletter
+                  {t.footer_newsletter}
                 </label>
                 {subscribed ? (
                   <p role="status" className="text-[#FFD700] text-xs font-orbitron">✓ {subscribeMessage}</p>
@@ -538,12 +543,12 @@ export default function Footer() {
                       <button
                         type="submit"
                         disabled={submitting || (emailTouched && !!emailError)}
-                        aria-label={submitting ? 'Subscribing…' : 'Join newsletter'}
+                        aria-label={submitting ? t.footer_subscribing : t.footer_subscribe_aria}
                         className="px-3 py-2 rounded-lg font-orbitron text-xs text-black font-bold shrink-0
                           transition-all hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
                         style={{ background: 'linear-gradient(135deg,#FFD700,#FFA500)' }}
                       >
-                        {submitting ? '…' : 'JOIN'}
+                        {submitting ? '…' : t.footer_newsletter_join}
                       </button>
                     </div>
                     <div className="min-h-[1.1rem]">
@@ -558,20 +563,20 @@ export default function Footer() {
               </form>
             </div>
 
-            <AccordionSection title="Casino Games">
+            <AccordionSection title={t.footer_casino_games}>
               {CASINO_LINKS.map((l) => <FooterLink key={l.label} {...l} />)}
             </AccordionSection>
-            <AccordionSection title="Player Account">
+            <AccordionSection title={t.footer_player_account}>
               {accountLinks.map((l) => <FooterLink key={l.label} label={l.label} path={l.path} onClick={l.onClick} />)}
             </AccordionSection>
-            <AccordionSection title="Support">
+            <AccordionSection title={t.footer_support_col}>
               {SUPPORT_LINKS.map((l) => <FooterLink key={l.label} {...l} />)}
             </AccordionSection>
           </div>
 
           {/* ── Payment Methods ── */}
           <div className="mt-10 pt-8" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-            <p className="font-orbitron text-xs tracking-widest text-white/40 uppercase mb-4">Payment Methods</p>
+            <p className="font-orbitron text-xs tracking-widest text-white/40 uppercase mb-4">{t.footer_payment_methods}</p>
             <div className="flex flex-wrap gap-3 items-center">
               {/* M-Pesa */}
               <div
@@ -606,9 +611,8 @@ export default function Footer() {
           >
             <span className="text-[#FFD700] text-lg">⚠️</span>
             <p className="text-white/30 text-xs leading-relaxed">
-              <span className="text-white/50 font-semibold">Play Responsibly.</span>{' '}
-              Gambling can be addictive. Please play within your means. Players must be 18+.
-              If you feel you have a gambling problem, please seek help.
+              <span className="text-white/50 font-semibold">{t.footer_responsible_notice}</span>{' '}
+              {t.footer_responsible_body}
             </p>
             <span className="ml-auto shrink-0 px-3 py-1 rounded-full font-orbitron text-[10px] font-bold text-[#FFD700] border border-[#FFD700]/30">
               18+
@@ -621,7 +625,7 @@ export default function Footer() {
             style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
           >
             <p className="text-white/25 text-xs text-center sm:text-left">
-              © 2026 Neon Noir Casino. All Rights Reserved.
+              {t.footer_copyright}
             </p>
 
             {/* Bottom links */}
@@ -650,7 +654,7 @@ export default function Footer() {
             exit={{ opacity: 0, scale: 0.8 }}
             transition={{ duration: 0.2 }}
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            aria-label="Back to top"
+            aria-label={t.footer_back_to_top}
             className="fixed bottom-6 right-6 z-50 w-11 h-11 rounded-full flex items-center justify-center
               text-black font-bold text-lg shadow-lg hover:brightness-110 transition-all active:scale-95"
             style={{

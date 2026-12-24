@@ -246,37 +246,42 @@ export default function Navbar({ activeTab, compact }: NavbarProps) {
           {user ? (
             <button onClick={handleSignOut}
               className="hidden lg:block text-gray-400 text-[10px] font-orbitron px-1">
-              OUT
+              {t.auth_sign_out}
             </button>
           ) : (
             <div className="hidden lg:flex items-center gap-1">
               <button onClick={() => navigate('/auth/login')}
                 className="font-orbitron text-[10px] font-bold tracking-wider px-2.5 py-1 rounded-full border border-yellow-400/50 text-yellow-400 hover:bg-yellow-400/10 transition-all">
-                LOGIN
+                {t.nav_login}
               </button>
               <button onClick={() => navigate('/auth/signup')}
                 className="font-orbitron text-[10px] font-bold tracking-wider px-2.5 py-1 rounded-full transition-all"
                 style={{ background: 'linear-gradient(135deg,#FFD700,#FFA500)', color: '#000' }}>
-                SIGN UP
+                {t.nav_signup}
               </button>
             </div>
           )}
 
           {/* Desktop-only: Bell + Settings */}
           <div className="hidden lg:flex items-center gap-1">
-            <NotificationBell />
-            <button onClick={openSettings}
-              className="text-gray-400 hover:text-neon-yellow text-lg w-8 h-8 flex items-center justify-center">
-              ⚙️
-            </button>
+            {user && <NotificationBell />}
+            {user && (
+              <button onClick={openSettings}
+                aria-label={t.nav_settings}
+                className="text-gray-400 hover:text-neon-yellow text-lg w-8 h-8 flex items-center justify-center">
+                ⚙️
+              </button>
+            )}
           </div>
 
-          {/* Mobile/tablet: Settings icon always visible */}
-          <button onClick={openSettings}
-            className="lg:hidden text-gray-400 hover:text-neon-yellow text-lg w-8 h-8 flex items-center justify-center shrink-0"
-            aria-label="Settings">
-            ⚙️
-          </button>
+          {/* Mobile/tablet: Settings icon — only when logged in */}
+          {user && (
+            <button onClick={openSettings}
+              className="lg:hidden text-gray-400 hover:text-neon-yellow text-lg w-8 h-8 flex items-center justify-center shrink-0"
+              aria-label={t.nav_settings}>
+              ⚙️
+            </button>
+          )}
 
           {/* Mobile: quick login when logged out */}
           {!user && (
@@ -346,36 +351,36 @@ export default function Navbar({ activeTab, compact }: NavbarProps) {
                     <p className="font-orbitron text-xs text-yellow-400 font-bold mt-0.5">{formatBalance(balance)}</p>
                   )}
                 </div>
-                <button onClick={close} className="w-8 h-8 flex items-center justify-center text-white/40 hover:text-white">✕</button>
+                <button onClick={close} aria-label={t.close} className="w-8 h-8 flex items-center justify-center text-white/40 hover:text-white">✕</button>
               </div>
 
               {/* Drawer body */}
               <div className="flex-1 overflow-y-auto px-3 py-2">
                 {user ? (
                   <>
-                    <p className="font-orbitron text-[9px] text-yellow-400/50 tracking-[0.2em] uppercase px-1 mt-2 mb-1">Wallet</p>
-                    <MenuRow icon="💳" label={polling ? 'Pending…' : 'Deposit'} onClick={() => { setDepositOpen(true); close(); }} />
-                    <MenuRow icon="💸" label="Withdraw" onClick={() => { setWithdrawOpen(true); close(); }} />
+                    <p className="font-orbitron text-[9px] text-yellow-400/50 tracking-[0.2em] uppercase px-1 mt-2 mb-1">{t.settings_wallet_tab}</p>
+                    <MenuRow icon="💳" label={polling ? t.nav_pending : t.nav_deposit} onClick={() => { setDepositOpen(true); close(); }} />
+                    <MenuRow icon="💸" label={t.nav_withdraw} onClick={() => { setWithdrawOpen(true); close(); }} />
 
                     <div className="my-2 border-t border-white/5" />
-                    <p className="font-orbitron text-[9px] text-yellow-400/50 tracking-[0.2em] uppercase px-1 mb-1">Account</p>
-                    <MenuRow icon="🏆" label="Leaderboard" onClick={() => { setLeaderboardOpen(true); close(); }} />
+                    <p className="font-orbitron text-[9px] text-yellow-400/50 tracking-[0.2em] uppercase px-1 mb-1">{t.settings_account_tab}</p>
+                    <MenuRow icon="🏆" label={t.leaderboard_title} onClick={() => { setLeaderboardOpen(true); close(); }} />
                     <MenuRow
                       icon="🔔"
-                      label={`Notifications${unreadCount > 0 ? ` (${unreadCount})` : ''}`}
+                      label={`${t.notif_title}${unreadCount > 0 ? ` (${unreadCount})` : ''}`}
                       onClick={() => { navigate('/notifications'); close(); }}
                     />
-                    <MenuRow icon="👑" label="VIP Club" onClick={() => { navigate('/vip'); close(); }} />
-                    <MenuRow icon="⚙️" label="Settings" onClick={() => { openSettings(); close(); }} />
+                    <MenuRow icon="👑" label={t.vip_title} onClick={() => { navigate('/vip'); close(); }} />
+                    <MenuRow icon="⚙️" label={t.nav_settings} onClick={() => { openSettings(); close(); }} />
 
                     <div className="my-2 border-t border-white/5" />
-                    <MenuRow icon="🚪" label="Sign Out" onClick={handleSignOut} danger />
+                    <MenuRow icon="🚪" label={t.auth_sign_out} onClick={handleSignOut} danger />
                   </>
                 ) : (
                   <>
-                    <p className="font-orbitron text-[9px] text-yellow-400/50 tracking-[0.2em] uppercase px-1 mt-2 mb-1">Account</p>
-                    <MenuRow icon="🔑" label="Login" onClick={() => { navigate('/auth/login'); close(); }} />
-                    <MenuRow icon="✨" label="Sign Up" onClick={() => { navigate('/auth/signup'); close(); }} />
+                    <p className="font-orbitron text-[9px] text-yellow-400/50 tracking-[0.2em] uppercase px-1 mt-2 mb-1">{t.settings_account_tab}</p>
+                    <MenuRow icon="🔑" label={t.nav_login} onClick={() => { navigate('/auth/login'); close(); }} />
+                    <MenuRow icon="✨" label={t.auth_sign_up} onClick={() => { navigate('/auth/signup'); close(); }} />
                   </>
                 )}
               </div>

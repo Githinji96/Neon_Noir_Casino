@@ -1,6 +1,6 @@
 
 import { test, expect, type Page } from '@playwright/test';
-import { waitForPageReady, waitForAnimation } from './helpers/waitHelpers';
+import { waitForPageReady, waitForAnimation, ensureAuthAndWait } from './helpers/waitHelpers';
 
 /**
  * Slot Machine page tests.
@@ -26,6 +26,10 @@ test.describe('Slot Machine Page — unauthenticated redirect', () => {
 test.describe('Slot Machine Page — authenticated', () => {
 
   async function gotoSlot(page: Page): Promise<void> {
+    // Ensure auth is fresh before navigating to the protected /slot route.
+    // If the stored token is expired, ensureAuthAndWait re-authenticates silently.
+    await page.goto('/');
+    await ensureAuthAndWait(page);
     await page.goto('/slot');
 
     // An authenticated test must remain on the slot route.

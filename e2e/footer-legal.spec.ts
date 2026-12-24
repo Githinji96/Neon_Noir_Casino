@@ -55,7 +55,7 @@ test.describe('Footer', () => {
 
   test('Terms link is present', async ({ page }) => {
     await expect(
-      page.locator('footer').getByRole('link', { name: /^terms$/i }).first()
+      page.locator('footer').getByRole('link', { name: /terms/i }).first()
     ).toBeAttached();
   });
 
@@ -136,7 +136,7 @@ test.describe('Footer', () => {
     await page.goto('/');
     await waitForPageReady(page);
     await showFooter(page);
-    await page.locator('footer').getByRole('link', { name: /^terms$/i }).first().click();
+    await page.locator('footer').getByRole('link', { name: /terms/i }).first().click();
     await expect(page).toHaveURL('/terms');
   });
 

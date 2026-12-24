@@ -331,7 +331,7 @@ export default function SlotMachinePage({ onBack }: SlotMachinePageProps) {
             onClick={openPaytable}
             className="px-4 xs:px-6 py-1 xs:py-1.5 rounded-full border border-white/20 text-gray-400 font-orbitron text-[10px] xs:text-xs hover:text-white hover:border-white/40 transition-colors mt-1 xs:mt-2"
           >
-            PAYTABLE
+            {t.slot_paytable}
           </button>
           {balance === 0 && null}
         </div>

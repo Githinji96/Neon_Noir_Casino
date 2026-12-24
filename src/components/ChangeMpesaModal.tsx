@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { supabase } from '../lib/supabase';
 import { useAuthStore } from '../store/authStore';
 import { normalizeKenyanPhone } from '../services/authSchemas';
+import { useTranslation } from '../i18n/useTranslation';
 
 interface ChangeMpesaModalProps {
   isOpen: boolean;
@@ -25,6 +26,7 @@ function displayPhone(normalized: string): string {
 
 export default function ChangeMpesaModal({ isOpen, onClose, onSuccess }: ChangeMpesaModalProps) {
   const { user, profile } = useAuthStore();
+  const t = useTranslation();
 
   const [newPhone, setNewPhone]       = useState('');
   const [confirmPhone, setConfirmPhone] = useState('');
@@ -90,7 +92,7 @@ export default function ChangeMpesaModal({ isOpen, onClose, onSuccess }: ChangeM
     if (!newPhone)       { setError('New M-Pesa number is required.'); return; }
     if (!confirmPhone)   { setError('Please confirm your new number.'); return; }
     if (!MPESA_REGEX.test(newPhone.replace(/\s/g, ''))) {
-      setError('Enter a valid Kenyan M-Pesa number (e.g. 0712345678 or +254712345678).');
+      setError(t.wallet_phone_invalid);
       return;
     }
 
@@ -98,7 +100,7 @@ export default function ChangeMpesaModal({ isOpen, onClose, onSuccess }: ChangeM
     const normalizedConfirm = normalizeKenyanPhone(confirmPhone.replace(/\s/g, ''));
 
     if (normalizedNew !== normalizedConfirm) {
-      setError('Phone numbers do not match.');
+      setError(t.wallet_phone_mismatch);
       return;
     }
     if (currentPhone && normalizedNew === currentPhone) {
@@ -192,7 +194,7 @@ export default function ChangeMpesaModal({ isOpen, onClose, onSuccess }: ChangeM
         <motion.div
           className="fixed inset-0 z-[300] flex items-center justify-center p-4"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          role="dialog" aria-modal="true" aria-label="Change M-Pesa Number"
+          role="dialog" aria-modal="true" aria-label={t.wallet_change_mpesa_title}
         >
           <motion.div
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
@@ -216,7 +218,7 @@ export default function ChangeMpesaModal({ isOpen, onClose, onSuccess }: ChangeM
               <div>
                 <p className="font-orbitron text-xs text-white/30 tracking-widest uppercase mb-0.5">Account Settings</p>
                 <h2 className="font-orbitron text-lg font-bold text-yellow-400 tracking-wider">
-                  Change M-Pesa Number
+                  {t.wallet_change_mpesa_title}
                 </h2>
               </div>
               <button onClick={onClose}
@@ -257,7 +259,7 @@ export default function ChangeMpesaModal({ isOpen, onClose, onSuccess }: ChangeM
                   className="w-full py-3 rounded-xl font-orbitron text-sm font-bold tracking-widest text-black transition-all hover:brightness-110"
                   style={{ background: 'linear-gradient(135deg, #FFD700, #FFA500)' }}
                 >
-                  DONE
+                  {t.close}
                 </button>
               </div>
             ) : (
@@ -286,7 +288,7 @@ export default function ChangeMpesaModal({ isOpen, onClose, onSuccess }: ChangeM
                 {/* New number */}
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="mpesa-new-phone" className="font-orbitron text-xs text-white/50 tracking-widest uppercase">
-                    New M-Pesa Number <span className="text-yellow-400">*</span>
+                    {t.wallet_new_phone} <span className="text-yellow-400">*</span>
                   </label>
                   <div className="flex items-center rounded-xl overflow-hidden border border-white/10 focus-within:border-yellow-400/60 transition-all duration-200" style={{ background: 'rgba(13,0,32,0.85)' }}>
                     <span className="px-3 py-3 text-sm text-yellow-400 font-orbitron font-bold border-r border-white/10 shrink-0 select-none">+254</span>
@@ -315,7 +317,7 @@ export default function ChangeMpesaModal({ isOpen, onClose, onSuccess }: ChangeM
                 {/* Confirm new number */}
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="mpesa-confirm-phone" className="font-orbitron text-xs text-white/50 tracking-widest uppercase">
-                    Confirm New Number <span className="text-yellow-400">*</span>
+                    {t.wallet_confirm_phone} <span className="text-yellow-400">*</span>
                   </label>
                   <div className="flex items-center rounded-xl overflow-hidden border border-white/10 focus-within:border-yellow-400/60 transition-all duration-200" style={{ background: 'rgba(13,0,32,0.85)' }}>
                     <span className="px-3 py-3 text-sm text-yellow-400 font-orbitron font-bold border-r border-white/10 shrink-0 select-none">+254</span>
@@ -347,7 +349,7 @@ export default function ChangeMpesaModal({ isOpen, onClose, onSuccess }: ChangeM
                     htmlFor="mpesa-current-password"
                     className="font-orbitron text-xs text-white/50 tracking-widest uppercase"
                   >
-                    Current Password <span className="text-yellow-400" aria-hidden="true">*</span>
+                    {t.wallet_current_password} <span className="text-yellow-400" aria-hidden="true">*</span>
                   </label>
 
                   <div
@@ -440,7 +442,7 @@ export default function ChangeMpesaModal({ isOpen, onClose, onSuccess }: ChangeM
                     disabled={loading}
                     className="flex-1 py-3 rounded-xl font-orbitron text-sm text-white/60 border border-white/15 hover:bg-white/5 transition-all disabled:opacity-40"
                   >
-                    CANCEL
+                    {t.cancel}
                   </button>
                   <button
                     type="button"
@@ -450,7 +452,7 @@ export default function ChangeMpesaModal({ isOpen, onClose, onSuccess }: ChangeM
                     style={{ background: 'linear-gradient(135deg, #FFD700, #FFA500)', boxShadow: loading ? 'none' : '0 0 16px rgba(255,215,0,0.3)' }}
                   >
                     {loading && <span className="w-4 h-4 rounded-full border-2 border-black border-t-transparent animate-spin" />}
-                    {loading ? 'VERIFYING...' : 'UPDATE NUMBER'}
+                    {loading ? t.wallet_updating : t.wallet_update_mpesa}
                   </button>
                 </div>
               </div>

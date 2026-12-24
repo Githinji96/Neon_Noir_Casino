@@ -45,11 +45,12 @@ const CHROMIUM_AUTH_IGNORE = [
 
 export default defineConfig({
   testDir: './e2e',
+  tsconfig: './e2e/tsconfig.json',
 
   timeout: 35_000,
   expect: { timeout: process.env.CI ? 20_000 : 10_000 },
   retries: process.env.CI ? 2 : 1,
-  workers: process.env.CI ? 1 : 2,
+  workers: process.env.CI ? 1 : 5,
 
   reporter: [
     ['list'],

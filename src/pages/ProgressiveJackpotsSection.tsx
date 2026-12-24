@@ -2,12 +2,14 @@ import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import JackpotCard from '../components/JackpotCard';
 import { useJackpotStore } from '../store/jackpotStore';
+import { useTranslation } from '../i18n/useTranslation';
 
 interface ProgressiveJackpotsSectionProps {
   onSpinNow: (gameId: string, gameTitle: string) => void;
 }
 
 export default function ProgressiveJackpotsSection({ onSpinNow }: ProgressiveJackpotsSectionProps) {
+  const t = useTranslation();
   const jackpots = useJackpotStore((s) => s.jackpots);
   const recentWinner = useJackpotStore((s) => s.recentWinner);
   const startRealTimeGrowth = useJackpotStore((s) => s.startRealTimeGrowth);
@@ -23,7 +25,7 @@ export default function ProgressiveJackpotsSection({ onSpinNow }: ProgressiveJac
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-orbitron font-bold text-xl tracking-widest text-white uppercase">
-              Progressive Jackpots
+              {t.jackpot_title}
             </h2>
             <div className="mt-2 h-0.5 w-16 bg-neon-yellow" style={{ boxShadow: '0 0 8px #FFD700' }} />
           </div>

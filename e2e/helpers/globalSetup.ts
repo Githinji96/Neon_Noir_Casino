@@ -1,4 +1,5 @@
-import { chromium, FullConfig } from '@playwright/test';
+import { chromium } from '@playwright/test';
+import type { FullConfig } from '@playwright/test';
 import { saveAuthState } from './authHelpers';
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'fs';
@@ -62,12 +63,12 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 
   // ── Strategy 1: Refresh existing session if auth-state.json has a valid refresh token ──
   // This avoids Supabase sign-in rate limits on repeated test runs.
+  // Skip the refresh if the stored token expires within 90 minutes — the full
+  // live-tables suite can run for over an hour, so a nearly-expired token would
+  // cause mid-suite auth failures. A fresh signInWithPassword resets the clock.
   const authStatePath = resolve(process.cwd(), 'e2e/.auth/auth-state.json');
-  // Use Session directly — refreshSession and signInWithPassword return different
-  // data shapes (Session | null vs Session non-null), so we only carry the Session.
   let sessionData: import('@supabase/supabase-js').Session | null = null;
 
-  // Computed once, reused in both the Strategy 1 token lookup and the final injection.
   const projectRef = supabaseUrl.replace('https://', '').split('.')[0];
   const storageKey = `sb-${projectRef}-auth-token`;
 
@@ -78,7 +79,15 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     if (tokenEntry) {
       const stored = JSON.parse(tokenEntry.value);
       const refreshToken = stored?.refresh_token;
-      if (refreshToken) {
+      const expiresAt: number | undefined = stored?.expires_at; // Unix seconds
+
+      // Only attempt refresh if the token still has > 90 min of life left.
+      // If it's close to expiry, go straight to signInWithPassword so we get
+      // a fresh full-lifetime token that will outlast the test suite.
+      const ninetyMinutesFromNow = Math.floor(Date.now() / 1000) + 90 * 60;
+      const hasEnoughLife = expiresAt && expiresAt > ninetyMinutesFromNow;
+
+      if (refreshToken && hasEnoughLife) {
         const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
         if (!error && data.session) {
           sessionData = data.session;
@@ -86,6 +95,9 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
         } else {
           console.log('[globalSetup] Refresh failed, will sign in:', error?.message);
         }
+      } else if (expiresAt && !hasEnoughLife) {
+        const minsLeft = Math.round((expiresAt - Date.now() / 1000) / 60);
+        console.log(`[globalSetup] Token expires in ${minsLeft} min — skipping refresh, signing in fresh`);
       }
     }
   } catch {

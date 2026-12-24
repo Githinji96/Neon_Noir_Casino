@@ -1,4 +1,5 @@
-import { Page, Locator, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import type { Page, Locator } from '@playwright/test';
 
 /**
  * Page-Object for the Live Tables lobby (route "/live-tables").
@@ -24,7 +25,7 @@ export class LiveTablesPage {
   constructor(page: Page) {
     this.page = page;
 
-    this.heading       = page.getByRole('heading', { name: /live.*casino.*tables/i });
+    this.heading       = page.getByRole('heading', { name: /live.*tables/i });
     this.liveIndicator = page.locator('span').filter({ hasText: /tables live now/i });
 
     // Use data-testid so apostrophes and special chars in labels can't break the selector

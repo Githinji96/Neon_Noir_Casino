@@ -2,6 +2,15 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '../store/authStore';
+import { useTranslation } from '../i18n/useTranslation';
+import type { Translations } from '../i18n/translations';
+
+const AUTH_ERROR_KEYS: Record<string, keyof Translations> = {
+  'Invalid login credentials': 'error_invalid_credentials',
+  'Email not confirmed':        'error_email_not_confirmed',
+  'User already registered':    'error_user_exists',
+  'session_expired':            'error_session_expired',
+};
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -18,6 +27,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
 
   const { signIn } = useAuthStore();
   const navigate   = useNavigate();
+  const t          = useTranslation();
 
   // Clear credentials and errors every time the modal opens or closes
   useEffect(() => {
@@ -37,7 +47,11 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
     const err = await signIn(email, password);
 
     setLoading(false);
-    if (err) { setError(err); return; }
+    if (err) {
+      const key = AUTH_ERROR_KEYS[err] ?? 'error_generic';
+      setError(t[key]);
+      return;
+    }
 
     // Clear fields before success callback / close so they aren't visible
     setEmail('');
@@ -73,7 +87,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close sign-in modal"
+              aria-label={t.close}
               className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400"
             >
               <svg
@@ -93,14 +107,14 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
             </button>
 
             <h2 className="font-orbitron text-xl font-bold text-yellow-300 tracking-widest text-center mb-6">
-              SIGN IN
+              {t.auth_modal_title}
             </h2>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-3">
               <input
                 className={inputClass}
                 type="email"
-                placeholder="Email"
+                placeholder={t.auth_email}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
@@ -109,7 +123,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
               <input
                 className={inputClass}
                 type="password"
-                placeholder="Password"
+                placeholder={t.auth_password}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
@@ -123,17 +137,17 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
                 disabled={loading}
                 className="mt-2 w-full py-2.5 rounded-lg font-orbitron text-sm font-bold tracking-widest bg-yellow-400 text-black hover:bg-yellow-300 disabled:opacity-50 transition-colors"
               >
-                {loading ? 'SIGNING IN…' : 'SIGN IN'}
+                {loading ? t.auth_signing_in : t.auth_sign_in}
               </button>
             </form>
 
             <p className="text-center text-gray-500 text-xs mt-4">
-              Don&apos;t have an account?{' '}
+              {t.auth_modal_no_account}{' '}
               <button
                 className="text-yellow-400 hover:text-yellow-300 transition-colors"
                 onClick={() => { navigate('/auth/signup'); onClose(); }}
               >
-                Sign up
+                {t.auth_sign_up}
               </button>
             </p>
           </motion.div>

@@ -1,4 +1,4 @@
-import { Page, Locator } from '@playwright/test';
+import type { Page, Locator } from '@playwright/test';
 
 /**
  * Page-Object for the Login page (route "/auth/login").
@@ -22,7 +22,7 @@ export class LoginPage {
 
     this.heading       = page.getByRole('heading', { name: /welcome back/i });
     this.emailInput    = page.getByPlaceholder('player@example.com');
-    this.passwordInput = page.getByPlaceholder('Enter your password');
+    this.passwordInput = page.getByPlaceholder('Password');
     this.rememberMe    = page.getByRole('checkbox');
     this.forgotPwLink  = page.getByRole('link', { name: /forgot password/i });
     this.signInBtn     = page.getByRole('button', { name: /^sign in$/i });

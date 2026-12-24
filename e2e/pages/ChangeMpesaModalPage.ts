@@ -1,4 +1,4 @@
-import { Page, Locator } from '@playwright/test';
+import type { Page, Locator } from '@playwright/test';
 
 /**
  * Page-Object for the Change M-Pesa Number modal.
@@ -31,7 +31,7 @@ export class ChangeMpesaModalPage {
     this.confirmPhoneInput = this.modal.locator('#mpesa-confirm-phone');
     this.passwordInput    = this.modal.locator('#mpesa-current-password');
     this.showHideToggle   = this.modal.getByRole('button', { name: /show password|hide password/i });
-    this.submitBtn        = this.modal.getByRole('button', { name: /update number/i });
+    this.submitBtn        = this.modal.getByRole('button', { name: /update.*m.?pesa|update.*number/i });
     this.cancelBtn        = this.modal.getByRole('button', { name: /cancel/i });
 
     // Error is shown inside a red alert div

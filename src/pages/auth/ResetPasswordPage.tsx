@@ -9,8 +9,10 @@ import AuthAlert from '../../components/auth/AuthAlert';
 import { resetPasswordSchema, type ResetPasswordFormData } from '../../services/authSchemas';
 import { supabase } from '../../lib/supabase';
 import { useAuthStore } from '../../store/authStore';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export default function ResetPasswordPage() {
+  const t = useTranslation();
   const navigate = useNavigate();
   const [loading, setLoading]           = useState(false);
   const [error, setError]               = useState('');
@@ -90,7 +92,7 @@ export default function ResetPasswordPage() {
         setError(err.message);
       } else {
         completedReset.current = true;
-        setSuccess('Password updated successfully! Redirecting to login...');
+        setSuccess(t.settings_password_updated);
         // Clear store synchronously so Navbar reflects logged-out immediately
         useAuthStore.setState({ user: null, profile: null, loading: false });
         // Sign out on Supabase side (async)
@@ -98,7 +100,7 @@ export default function ResetPasswordPage() {
         setTimeout(() => navigate('/auth/login', { replace: true }), 2000);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong.');
+      setError(e instanceof Error ? e.message : t.error_generic);
     } finally {
       setLoading(false);
     }
@@ -114,12 +116,12 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <AuthCard title="New Password" subtitle="Choose a strong password for your account">
+    <AuthCard title={t.auth_reset_title} subtitle={t.auth_reset_subtitle}>
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
         {linkExpired && !success && (
           <AuthAlert
             type="error"
-            message="This reset link has expired or is invalid. Please request a new one."
+            message={t.error_session_expired}
           />
         )}
         {error && <AuthAlert type="error" message={error} />}
@@ -128,14 +130,14 @@ export default function ResetPasswordPage() {
         {!sessionReady && !linkExpired && !success && (
           <div className="flex items-center justify-center py-4 gap-3">
             <div className="w-5 h-5 rounded-full border-2 border-yellow-400 border-t-transparent animate-spin" />
-            <span className="text-gray-400 text-sm font-orbitron">Verifying link...</span>
+            <span className="text-gray-400 text-sm font-orbitron">{t.auth_callback_verifying}</span>
           </div>
         )}
 
         {(sessionReady || linkExpired) && (
           <>
             <PasswordField
-              label="New Password"
+              label={t.auth_new_password}
               placeholder="Min 8 chars, 1 number, 1 special"
               error={errors.password?.message}
               showStrength
@@ -144,7 +146,7 @@ export default function ResetPasswordPage() {
             />
 
             <PasswordField
-              label="Confirm New Password"
+              label={t.auth_confirm_password}
               placeholder="Repeat your new password"
               error={errors.confirmPassword?.message}
               {...register('confirmPassword')}
@@ -155,7 +157,7 @@ export default function ResetPasswordPage() {
               loading={loading}
               disabled={!!success || linkExpired}
             >
-              UPDATE PASSWORD
+              {t.auth_update_password}
             </AuthButton>
 
             {/* Cancel button — signs out and returns to login */}
@@ -166,7 +168,7 @@ export default function ResetPasswordPage() {
                 disabled={loading}
                 className="text-center text-xs font-orbitron tracking-wider text-gray-500 hover:text-gray-300 transition-colors disabled:opacity-40"
               >
-                Cancel — return to login
+                {t.cancel}
               </button>
             )}
 
@@ -176,7 +178,7 @@ export default function ResetPasswordPage() {
                 className="text-center text-xs font-orbitron tracking-wider transition-colors hover:opacity-80"
                 style={{ color: '#FFD700' }}
               >
-                Request a new reset link →
+                {t.auth_send_reset} →
               </a>
             )}
           </>

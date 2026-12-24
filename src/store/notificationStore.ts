@@ -85,8 +85,8 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         const notifications = (data ?? []) as Notification[];
         const unreadCount = notifications.filter((n) => !n.is_read).length;
         set({ notifications, unreadCount });
-      } catch (err) {
-        if (import.meta.env.DEV) console.warn('[notificationStore] load error:', err);
+      } catch {
+        // Fetch failure (e.g. network error, table not yet available) — fail silently
       } finally {
         set({ loading: false });
         _notifLoadPromise = null;

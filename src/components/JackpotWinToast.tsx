@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useJackpotStore } from '../store/jackpotStore';
+import { useTranslation } from '../i18n/useTranslation';
 
 /**
  * Global jackpot win toast — shows whenever ANY player wins a jackpot.
@@ -8,6 +9,7 @@ import { useJackpotStore } from '../store/jackpotStore';
  * Auto-dismisses after 8 seconds.
  */
 export default function JackpotWinToast() {
+  const t = useTranslation();
   const globalWinEvent = useJackpotStore((s) => s.globalWinEvent);
   const clearGlobalWinEvent = useJackpotStore((s) => s.clearGlobalWinEvent);
   const [visible, setVisible] = useState(false);
@@ -15,11 +17,11 @@ export default function JackpotWinToast() {
   useEffect(() => {
     if (!globalWinEvent) { setVisible(false); return; }
     setVisible(true);
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setVisible(false);
       setTimeout(clearGlobalWinEvent, 400); // clear after exit animation
     }, 8000);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [globalWinEvent, clearGlobalWinEvent]);
 
   return (
@@ -55,7 +57,7 @@ export default function JackpotWinToast() {
 
             <p className="font-orbitron font-black text-[#FFD700] text-sm tracking-widest uppercase"
               style={{ textShadow: '0 0 12px rgba(255,215,0,0.8)' }}>
-              JACKPOT WON!
+              {t.jackpot_toast_title}
             </p>
 
             <p className="font-orbitron font-bold text-white text-xl"
@@ -77,7 +79,7 @@ export default function JackpotWinToast() {
 
             {globalWinEvent.winnerUsername && (
               <p className="text-white/50 text-xs tracking-widest">
-                Won by <span className="text-white/80 font-semibold">{globalWinEvent.winnerUsername}</span>
+                {t.jackpot_won_by} <span className="text-white/80 font-semibold">{globalWinEvent.winnerUsername}</span>
               </p>
             )}
 

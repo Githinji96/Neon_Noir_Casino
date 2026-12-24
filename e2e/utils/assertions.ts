@@ -1,4 +1,5 @@
-import { expect, Locator } from '@playwright/test';
+import { expect } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 
 /** Assert a locator is visible with a meaningful message */
 export async function assertVisible(locator: Locator, label: string): Promise<void> {

@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { useTranslation } from '../i18n/useTranslation';
 import {
   WARN_BEFORE_MS,
   ACTIVITY_EVENTS,
@@ -38,6 +39,7 @@ export default function PlayerInactivityGuard() {
   const user    = useAuthStore((s) => s.user);
   const signOut = useAuthStore((s) => s.signOut);
   const navigate = useNavigate();
+  const t = useTranslation();
 
   const [warning, setWarning] = useState(false);
   const [msLeft,  setMsLeft]  = useState(WARN_BEFORE_MS);
@@ -208,26 +210,34 @@ export default function PlayerInactivityGuard() {
         <span className="text-yellow-400 text-base shrink-0" aria-hidden="true">⏱️</span>
         <div className="min-w-0">
           <p className="font-orbitron text-xs text-yellow-400 font-bold tracking-widest uppercase">
-            Session Expiring Soon
+            {t.guard_title}
           </p>
           <p className="text-yellow-400/70 text-xs font-mono mt-0.5">
-            You&apos;ll be signed out in{' '}
+            {t.guard_body}
+            {' — '}
             <span className="text-yellow-400 font-bold tabular-nums">{formatCountdown(msLeft)}</span>
-            {' '}— move your mouse or tap to stay signed in
           </p>
         </div>
       </div>
-      <button
-        onClick={() => {
-          touchActivity();
-          setWarning(false);
-          scheduleFromDeadline();
-        }}
-        className="shrink-0 px-4 py-1.5 rounded-lg font-orbitron text-xs font-bold text-black transition-all"
-        style={{ background: 'linear-gradient(135deg, #FFD700, #FFA500)' }}
-      >
-        STAY SIGNED IN
-      </button>
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          onClick={() => void doSignOut()}
+          className="px-3 py-1.5 rounded-lg font-orbitron text-xs font-bold border border-yellow-400/40 text-yellow-400/80 hover:text-yellow-400 hover:border-yellow-400/70 transition-all"
+        >
+          {t.guard_logout}
+        </button>
+        <button
+          onClick={() => {
+            touchActivity();
+            setWarning(false);
+            scheduleFromDeadline();
+          }}
+          className="px-4 py-1.5 rounded-lg font-orbitron text-xs font-bold text-black transition-all"
+          style={{ background: 'linear-gradient(135deg, #FFD700, #FFA500)' }}
+        >
+          {t.guard_continue}
+        </button>
+      </div>
     </div>
   );
 }

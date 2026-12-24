@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useAuthStore } from '../store/authStore';
 import { supabase } from '../lib/supabase';
 import { normalizeKenyanPhone } from '../services/authSchemas';
+import { useTranslation } from '../i18n/useTranslation';
+import type { Translations } from '../i18n/translations';
 
 interface DepositModalProps {
   isOpen: boolean;
@@ -17,6 +19,27 @@ const SUPABASE_FUNCTIONS_URL = import.meta.env.VITE_SUPABASE_URL.replace(
   '.supabase.co/functions/v1'
 );
 
+/**
+ * Maps known Supabase / Edge Function error strings to translation keys.
+ * Unmapped errors fall back to 'error_generic'.
+ */
+const ERROR_KEYS: Record<string, keyof Translations> = {
+  'Invalid login credentials':  'error_invalid_credentials',
+  'Email not confirmed':         'error_email_not_confirmed',
+  'User already registered':     'error_user_exists',
+  'JWT expired':                 'error_session_expired',
+  'session_expired':             'error_session_expired',
+  'Insufficient funds':          'error_insufficient_funds',
+  'insufficient_funds':          'error_insufficient_funds',
+  'deposit_pending':             'error_deposit_pending',
+  'Deposit pending':             'error_deposit_pending',
+  'deposit_failed':              'error_deposit_failed',
+  'Deposit failed':              'error_deposit_failed',
+  'TIMEOUT':                     'error_network',
+  'Network request failed':      'error_network',
+  'Failed to fetch':             'error_network',
+};
+
 function formatDisplayPhone(normalized: string): string {
   const d = normalized.startsWith('254') ? normalized.slice(3) : normalized;
   if (d.length >= 9) return `+254 ${d[0]}${d[1]}${d[2]} ${d[3]}${d[4]}${d[5]} ${d[6]}${d[7]}${d[8]}`;
@@ -24,11 +47,18 @@ function formatDisplayPhone(normalized: string): string {
 }
 
 export default function DepositModal({ isOpen, onClose, onPolling }: DepositModalProps) {
+  const t = useTranslation();
   const { profile } = useAuthStore();
   const [amount, setAmount] = useState('');
   const [amountError, setAmountError] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [message, setMessage] = useState('');
+
+  /** Map an error message string to a localized translation value. */
+  function mapError(msg: string): string {
+    const key = ERROR_KEYS[msg] ?? 'error_generic';
+    return t[key];
+  }
 
   // Derive the registered phone — never user-editable
   const registeredPhone = profile?.phone ? normalizeKenyanPhone(profile.phone) : '';
@@ -45,12 +75,12 @@ export default function DepositModal({ isOpen, onClose, onPolling }: DepositModa
   }, [isOpen]);
 
   function validateAmount(val: string): string {
-    if (!val.trim()) return 'Please enter a deposit amount.';
+    if (!val.trim()) return t.error_validation;
     const n = Number(val);
-    if (isNaN(n) || !isFinite(n)) return 'Please enter a valid deposit amount.';
-    if (n <= 0)      return 'Please enter a valid deposit amount.';
-    if (n < 10)      return 'Minimum deposit amount is KES 10.';
-    if (n > 150_000) return 'Maximum deposit amount is KES 150,000.';
+    if (isNaN(n) || !isFinite(n)) return t.error_validation;
+    if (n <= 0)      return t.error_validation;
+    if (n < 10)      return t.error_min_amount;
+    if (n > 150_000) return t.error_max_amount;
     return '';
   }
 
@@ -64,7 +94,7 @@ export default function DepositModal({ isOpen, onClose, onPolling }: DepositModa
 
     if (!hasPhone) {
       setStatus('error');
-      setMessage('No M-Pesa number on your account. Add one in Account Settings first.');
+      setMessage(t.deposit_no_phone);
       return;
     }
 
@@ -86,7 +116,7 @@ export default function DepositModal({ isOpen, onClose, onPolling }: DepositModa
 
     try {
       const session = (await supabase.auth.getSession()).data.session;
-      if (!session) { setStatus('error'); setMessage('You must be logged in to deposit.'); return; }
+      if (!session) { setStatus('error'); setMessage(t.error_session_expired); return; }
 
       const fetchPromise = fetch(`${SUPABASE_FUNCTIONS_URL}/mpesa-stk`, {
         method: 'POST',
@@ -99,27 +129,44 @@ export default function DepositModal({ isOpen, onClose, onPolling }: DepositModa
 
       const res = await Promise.race([fetchPromise, timeoutPromise]);
 
+      // Check Content-Type before attempting JSON parse.
+      // If the endpoint is not deployed or returns an error page, the response
+      // will be HTML — parsing it as JSON produces the misleading
+      // "Unexpected token '<'" error. Detect this upfront and show a clear message.
+      const contentType = res.headers.get('content-type') ?? '';
+      if (!contentType.includes('application/json')) {
+        setStatus('error');
+        setMessage(t.error_generic);
+        return;
+      }
+
       let data: { error?: string; checkoutRequestId?: string };
       try {
         data = await res.json();
       } catch {
-        const text = await res.text().catch(() => 'No response body');
         setStatus('error');
-        setMessage(`Server error (${res.status}): ${text.slice(0, 200)}`);
+        setMessage(t.error_generic);
         return;
       }
 
-      if (!res.ok) { setStatus('error'); setMessage(data.error ?? `Request failed (${res.status})`); return; }
+      if (!res.ok) {
+        setStatus('error');
+        setMessage(data.error ? mapError(data.error) : t.error_generic);
+        return;
+      }
 
       onPolling(data.checkoutRequestId ?? '');
       onClose();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Unknown error';
+      // A SyntaxError here means the response body wasn't JSON — almost always
+      // means the Edge Function is not deployed and the server returned an HTML page.
+      const isParseError = err instanceof SyntaxError || msg.startsWith('Unexpected token');
       setStatus('error');
       setMessage(
-        msg === 'TIMEOUT'
-          ? 'Request timed out. Check Supabase Edge Functions are deployed.'
-          : `Network error: ${msg}`
+        isParseError
+          ? t.error_generic
+          : mapError(msg)
       );
     }
   };
@@ -158,7 +205,7 @@ export default function DepositModal({ isOpen, onClose, onPolling }: DepositModa
                 </p>
                 <h2 className="font-orbitron text-2xl font-bold tracking-widest"
                   style={{ color: '#FFD700', textShadow: '0 0 20px rgba(255,215,0,0.5)' }}>
-                  M-PESA DEPOSIT
+                  {t.deposit_title}
                 </h2>
               </div>
               <button onClick={onClose}
@@ -184,12 +231,12 @@ export default function DepositModal({ isOpen, onClose, onPolling }: DepositModa
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
                   <label className="font-orbitron text-sm text-white/60 tracking-widest uppercase">
-                    Deposit To
+                    {t.deposit_to}
                   </label>
                   {hasPhone && (
                     <span className="flex items-center gap-1 text-[10px] font-orbitron text-green-400">
                       <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
-                      VERIFIED
+                      {t.deposit_verified}
                     </span>
                   )}
                 </div>
@@ -201,7 +248,7 @@ export default function DepositModal({ isOpen, onClose, onPolling }: DepositModa
                   <span className="text-lg shrink-0">{hasPhone ? '📱' : '⚠️'}</span>
                   <div className="flex-1 min-w-0">
                     <p className={`font-orbitron text-sm font-bold ${hasPhone ? 'text-white' : 'text-red-400'}`}>
-                      {hasPhone ? phoneDisplay : 'No M-Pesa number on file'}
+                      {hasPhone ? phoneDisplay : t.deposit_no_phone}
                     </p>
                     <p className="text-white/30 text-[10px] mt-0.5">
                       {hasPhone
@@ -216,7 +263,7 @@ export default function DepositModal({ isOpen, onClose, onPolling }: DepositModa
               {/* Amount */}
               <div className="flex flex-col gap-2">
                 <label className="font-orbitron text-sm text-white/60 tracking-widest uppercase">
-                  Amount (KES)
+                  {t.deposit_amount}
                 </label>
                 <input
                   type="text"
@@ -234,7 +281,7 @@ export default function DepositModal({ isOpen, onClose, onPolling }: DepositModa
                   }`}
                 />
                 <p className="text-white/30 text-[11px] font-orbitron">
-                  Minimum: KES 10 &nbsp;|&nbsp; Maximum: KES 150,000
+                  {t.deposit_min_max}
                 </p>
                 {amountError && (
                   <p
@@ -276,13 +323,13 @@ export default function DepositModal({ isOpen, onClose, onPolling }: DepositModa
                 {isLoading ? (
                   <>
                     <span className="w-4 h-4 rounded-full border-2 border-black border-t-transparent animate-spin" />
-                    <span>SENDING...</span>
+                    <span>{t.loading}</span>
                   </>
                 ) : (
                   <>
                     <span>📱</span>
-                    <span className="sm:hidden">DEPOSIT VIA M-PESA</span>
-                    <span className="hidden sm:inline">DEPOSIT VIA M-PESA</span>
+                    <span className="sm:hidden">{t.deposit_button}</span>
+                    <span className="hidden sm:inline">{t.deposit_button}</span>
                   </>
                 )}
               </button>

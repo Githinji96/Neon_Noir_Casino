@@ -9,8 +9,10 @@ import AuthButton from '../../components/auth/AuthButton';
 import AuthAlert from '../../components/auth/AuthAlert';
 import { forgotPasswordSchema, type ForgotPasswordFormData } from '../../services/authSchemas';
 import { supabase } from '../../lib/supabase';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export default function ForgotPasswordPage() {
+  const t = useTranslation();
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
@@ -36,8 +38,8 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthCard
-      title="Reset Password"
-      subtitle="Enter your email and we'll send you a reset link"
+      title={t.auth_reset_title}
+      subtitle={t.auth_reset_subtitle}
     >
       <AnimatePresence mode="wait">
         {sent ? (
@@ -69,7 +71,7 @@ export default function ForgotPasswordPage() {
               to="/auth/login"
               className="text-gray-500 text-xs hover:text-gray-300 transition-colors"
             >
-              ← Back to Sign In
+              ← {t.auth_sign_in}
             </Link>
           </motion.div>
         ) : (
@@ -83,7 +85,7 @@ export default function ForgotPasswordPage() {
             {error && <AuthAlert type="error" message={error} />}
 
             <InputField
-              label="Email"
+              label={t.auth_email}
               type="email"
               placeholder="player@example.com"
               icon="✉️"
@@ -92,14 +94,14 @@ export default function ForgotPasswordPage() {
             />
 
             <AuthButton type="submit" loading={loading}>
-              SEND RESET LINK
+              {t.auth_send_reset}
             </AuthButton>
 
             <Link
               to="/auth/login"
               className="text-center text-gray-500 text-xs hover:text-gray-300 transition-colors"
             >
-              ← Back to Sign In
+              ← {t.auth_sign_in}
             </Link>
           </motion.form>
         )}

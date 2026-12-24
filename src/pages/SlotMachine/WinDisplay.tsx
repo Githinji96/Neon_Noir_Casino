@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from '../../store/gameStore';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export default function WinDisplay() {
+  const t = useTranslation();
   const balance = useGameStore((s) => s.balance);
   const lastWin = useGameStore((s) => s.lastWin);
   const bet = useGameStore((s) => s.bet);
@@ -29,12 +31,12 @@ export default function WinDisplay() {
         style={{ background: 'rgba(13,13,26,0.9)', paddingTop: 4, paddingBottom: 4 }}
       >
         <div className="flex flex-col items-start" style={{ gap: 1 }}>
-          <span style={{ fontSize: 9, lineHeight: 1, letterSpacing: '0.1em' }} className="text-gray-500 uppercase font-orbitron">Balance</span>
+          <span style={{ fontSize: 9, lineHeight: 1, letterSpacing: '0.1em' }} className="text-gray-500 uppercase font-orbitron">{t.slot_balance}</span>
           <span className="font-orbitron text-white font-bold" style={{ fontSize: 'clamp(11px, 3vw, 14px)', lineHeight: 1.1 }}>{fmt(balance)}</span>
         </div>
         <div className="w-px self-stretch bg-gray-700/50 mx-2" />
         <div className="flex flex-col items-end" style={{ gap: 1 }}>
-          <span style={{ fontSize: 9, lineHeight: 1, letterSpacing: '0.1em' }} className="text-gray-500 uppercase font-orbitron">Last Payout</span>
+          <span style={{ fontSize: 9, lineHeight: 1, letterSpacing: '0.1em' }} className="text-gray-500 uppercase font-orbitron">{t.slot_last_payout}</span>
           <span className={`font-orbitron font-bold ${lastWin > bet ? 'text-green-400' : lastWin > 0 ? 'text-yellow-300' : 'text-gray-600'}`}
             style={{ fontSize: 'clamp(11px, 3vw, 14px)', lineHeight: 1.1 }}>
             {fmt(lastWin)}
@@ -54,7 +56,7 @@ export default function WinDisplay() {
           >
             <div className="bg-black/70 rounded-xl px-6 py-3 border border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.6)]">
               <span className="font-orbitron text-yellow-300 text-2xl font-bold tracking-wider">
-                WIN! {fmt(lastWin)}
+                {t.slot_win_display} {fmt(lastWin)}
               </span>
             </div>
           </motion.div>

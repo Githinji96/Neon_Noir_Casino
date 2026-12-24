@@ -1,4 +1,4 @@
-import { Page, Locator } from '@playwright/test';
+import type { Page, Locator } from '@playwright/test';
 
 /**
  * Page-Object for the Contact / Support page (route "/contact").
@@ -23,7 +23,7 @@ export class ContactPage {
   constructor(page: Page) {
     this.page = page;
 
-    this.heading  = page.getByRole('heading', { name: /contact support/i });
+    this.heading  = page.getByRole('heading', { name: /contact us/i });
 
     // Use element IDs from the component
     this.nameInput      = page.locator('#name');

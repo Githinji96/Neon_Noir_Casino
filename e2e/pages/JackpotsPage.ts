@@ -1,4 +1,4 @@
-import { Page, Locator } from '@playwright/test';
+import type { Page, Locator } from '@playwright/test';
 
 /**
  * Page-Object for the Jackpots page (route "/jackpots").
@@ -18,7 +18,7 @@ export class JackpotsPage {
     this.subHeading = page.locator('p').filter({ hasText: /every bet contributes/i });
 
     // Each jackpot card is expected to contain a "SPIN NOW" button
-    this.spinBtns     = page.getByRole('button', { name: /spin now/i });
+    this.spinBtns     = page.getByRole('button', { name: /play now/i });
     this.jackpotCards = this.spinBtns.locator('../..'); // two levels up as rough parent
   }
 

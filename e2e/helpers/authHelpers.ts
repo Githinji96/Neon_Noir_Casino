@@ -1,4 +1,4 @@
-import { Page, BrowserContext } from '@playwright/test';
+import type { Page, BrowserContext } from '@playwright/test';
 import { TEST_PLAYER } from '../fixtures/testUsers';
 
 /**

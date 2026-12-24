@@ -8,6 +8,7 @@ import { useJackpotStore } from '../store/jackpotStore';
 import MiniJackpotGamesSection from '../components/miniGames/MiniJackpotGamesSection';
 import { useMiniGameStore } from '../store/miniGameStore';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { useTranslation } from '../i18n/useTranslation';
 
 // Background animations are decorative — lazy-load so they don't block
 // the LCP element (the jackpot heading + cards).
@@ -16,6 +17,7 @@ const NeonFlareBackground = lazy(() => import('../components/NeonFlareBackground
 
 
 export default function JackpotsPage() {
+  const t = useTranslation();
   usePageMeta(
     'Progressive Jackpots — Neon Noir Casino',
     'Spin for life-changing progressive jackpot prizes. Every bet grows the pool at Neon Noir Casino.',
@@ -51,7 +53,7 @@ export default function JackpotsPage() {
             className="font-orbitron font-bold text-2xl tracking-widest text-white uppercase"
             style={{ textShadow: '0 0 20px rgba(255,215,0,0.5)' }}
           >
-            Progressive <span style={{ color: '#FFD700' }}>Jackpots</span>
+            {t.jackpot_title}
           </h1>
           <p className="text-gray-400 text-sm mt-2">
             Spin for a chance to win life-changing jackpots. Every bet contributes to the pool.

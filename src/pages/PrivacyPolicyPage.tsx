@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Navbar from '../components/Navbar';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { useTranslation } from '../i18n/useTranslation';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -102,6 +103,7 @@ function TableOfContents({ sections, activeId }: { sections: Section[]; activeId
 // ─── Privacy Policy Page ──────────────────────────────────────────────────────
 
 export default function PrivacyPolicyPage() {
+  const t = useTranslation();
   usePageMeta(
     'Privacy Policy — Neon Noir Casino',
     'Read the Neon Noir Casino Privacy Policy to understand how we collect, use, and protect your personal data.',
@@ -420,7 +422,7 @@ export default function PrivacyPolicyPage() {
           <div className="flex items-center gap-2 text-xs text-white/30 font-orbitron tracking-wider mb-6">
             <Link to="/" className="hover:text-yellow-400/70 transition-colors">HOME</Link>
             <span>›</span>
-            <span className="text-yellow-400/60">PRIVACY POLICY</span>
+            <span className="text-yellow-400/60">{t.legal_privacy_title.toUpperCase()}</span>
           </div>
 
           <div className="text-center">
@@ -428,10 +430,13 @@ export default function PrivacyPolicyPage() {
               className="font-orbitron font-black text-3xl sm:text-4xl tracking-widest mb-3"
               style={{ color: '#FFD700', textShadow: '0 0 30px rgba(255,215,0,0.4)' }}
             >
-              PRIVACY POLICY
+              {t.legal_privacy_title.toUpperCase()}
             </h1>
             <div className="h-px w-48 mx-auto mb-4"
               style={{ background: 'linear-gradient(90deg, transparent, #FFD700, transparent)' }} />
+            <p className="text-white/30 text-xs font-orbitron tracking-wider mb-3">
+              10 {t.legal_read_time}
+            </p>
             <p className="text-white/40 text-sm font-orbitron tracking-widest">
               Last Updated: July 2026
             </p>

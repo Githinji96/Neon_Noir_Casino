@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import Navbar from '../components/Navbar';
 import { supabase } from '../lib/supabase';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { useTranslation } from '../i18n/useTranslation';
 
 const SUPPORT_EMAIL = 'bonfacegithinji64@gmail.com';
 const FUNCTIONS_URL = (import.meta.env.VITE_SUPABASE_URL as string)
@@ -95,6 +96,7 @@ const FAQ_ITEMS = [
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ContactPage() {
+  const t = useTranslation();
   usePageMeta(
     'Contact Support — Neon Noir Casino',
     'Reach the Neon Noir Casino support team by email, phone, or live chat. We respond within 24 hours.',
@@ -203,12 +205,12 @@ export default function ContactPage() {
           <div className="flex items-center gap-2 text-xs text-white/30 font-orbitron tracking-wider mb-6">
             <Link to="/" className="hover:text-yellow-400/70 transition-colors">HOME</Link>
             <span>›</span>
-            <span className="text-yellow-400/60">CONTACT SUPPORT</span>
+            <span className="text-yellow-400/60">{t.legal_contact_title.toUpperCase()}</span>
           </div>
           <div className="text-center">
             <h1 className="font-orbitron font-black text-3xl sm:text-4xl tracking-widest mb-3"
               style={{ color: '#FFD700', textShadow: '0 0 30px rgba(255,215,0,0.4)' }}>
-              CONTACT SUPPORT
+              {t.legal_contact_title.toUpperCase()}
             </h1>
             <div className="h-px w-40 mx-auto mb-4"
               style={{ background: 'linear-gradient(90deg, transparent, #FFD700, transparent)' }} />
@@ -265,7 +267,7 @@ export default function ContactPage() {
                 role="status" aria-live="polite">
                 <span className="text-5xl block mb-4">✅</span>
                 <p className="font-orbitron text-green-400 font-bold tracking-wider text-sm mb-1">
-                  MESSAGE SENT SUCCESSFULLY
+                  {t.legal_contact_success.toUpperCase()}
                 </p>
                 <p className="text-white/60 text-xs leading-relaxed mb-4">
                   Thank you for contacting Neon Noir Casino.<br />
@@ -291,15 +293,15 @@ export default function ContactPage() {
             ) : (
               /* Form */
               <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4" aria-label="Contact support form">
-                <Field id="name"    label="Your Name"     value={form.name}    onChange={setField('name')}    error={fieldErrors.name}    placeholder="John Doe"                   required />
-                <Field id="email"   label="Email Address" value={form.email}   onChange={setField('email')}   error={fieldErrors.email}   placeholder="you@example.com" type="email" required />
+                <Field id="name"    label={t.legal_contact_name}  value={form.name}    onChange={setField('name')}    error={fieldErrors.name}    placeholder="John Doe"                   required />
+                <Field id="email"   label={t.legal_contact_email} value={form.email}   onChange={setField('email')}   error={fieldErrors.email}   placeholder="you@example.com" type="email" required />
                 <Field id="subject" label="Subject"       value={form.subject} onChange={setField('subject')} error={fieldErrors.subject} placeholder="e.g. Deposit not reflected"  required />
 
                 {/* Message */}
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
                     <label htmlFor="message" className="font-orbitron text-xs text-white/50 tracking-widest uppercase">
-                      Message <span className="text-yellow-400">*</span>
+                      {t.legal_contact_message} <span className="text-yellow-400">*</span>
                     </label>
                     <span className={`text-xs font-mono ${form.message.length > 1900 ? 'text-red-400' : 'text-white/25'}`}>
                       {form.message.length}/2000
@@ -347,9 +349,9 @@ export default function ContactPage() {
                   {loading ? (
                     <>
                       <span className="w-4 h-4 rounded-full border-2 border-black border-t-transparent animate-spin" aria-hidden />
-                      Sending...
+                      {t.legal_contact_sending}
                     </>
-                  ) : '📨 SEND MESSAGE'}
+                  ) : `📨 ${t.legal_contact_send}`}
                 </button>
               </form>
             )}

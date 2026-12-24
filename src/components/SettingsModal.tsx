@@ -214,7 +214,7 @@ export default function SettingsModal() {
 
             <div className="flex min-h-0 flex-1 overflow-hidden">
               {/* Sidebar */}
-              <div className="w-36 sm:w-44 shrink-0 border-r border-white/10 flex flex-col py-3 overflow-y-auto">
+              <div className="settings-scroll w-36 sm:w-44 shrink-0 border-r border-white/10 flex flex-col py-3 overflow-y-auto">
                 <div className="flex flex-col gap-1 flex-1">
                   {TABS.map((t) => (
                     <button key={t.id} onClick={() => setTab(t.id)}
@@ -232,7 +232,7 @@ export default function SettingsModal() {
               </div>
 
               {/* Content */}
-              <div className="flex-1 overflow-y-auto px-6 py-4">
+              <div className="settings-scroll flex-1 overflow-y-auto px-6 py-4">
 
                 {tab === 'account' && (
                   <div>

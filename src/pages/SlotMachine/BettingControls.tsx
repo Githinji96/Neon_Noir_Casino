@@ -44,9 +44,9 @@ export default function BettingControls() {
 
   function applyInput() {
     const parsed = parseFloat(inputVal);
-    if (isNaN(parsed)) { setError('Enter a valid number'); return; }
-    if (parsed < MIN_BET) { setError(`Min is KES ${MIN_BET}`); return; }
-    if (parsed > MAX_BET) { setError(`Max is KES ${MAX_BET.toLocaleString()}`); return; }
+    if (isNaN(parsed)) { setError(t.error_validation); return; }
+    if (parsed < MIN_BET) { setError(t.error_min_amount); return; }
+    if (parsed > MAX_BET) { setError(t.error_max_amount); return; }
     useGameStore.setState({ bet: Math.round(parsed * 100) / 100 });
     setEditing(false);
     setError('');
@@ -119,7 +119,7 @@ export default function BettingControls() {
               onClick={cancelEdit}
               className="px-4 py-1 rounded-lg bg-white/10 text-white/60 font-orbitron text-xs tracking-widest hover:bg-white/20 transition-colors"
             >
-              CANCEL
+              {t.cancel}
             </button>
           </div>
         </div>
@@ -165,7 +165,7 @@ export default function BettingControls() {
 
       {!editing && !isBetLocked && insufficient && (
         <p className="text-red-400 text-xs font-orbitron text-center">
-          INSUFFICIENT BALANCE
+          {t.slot_insufficient_funds}
         </p>
       )}
     </div>

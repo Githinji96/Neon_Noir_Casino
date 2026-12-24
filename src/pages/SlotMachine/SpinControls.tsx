@@ -74,7 +74,7 @@ export default function SpinControls() {
       <motion.button
         onClick={handleSpin}
         disabled={isDisabled}
-        aria-label="SPIN"
+        aria-label={t.slot_spin}
         animate={isDisabled ? disabledAnimate : glowAnimate}
         transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
         className={`rounded-full bg-yellow-400 text-black font-orbitron font-bold transition-opacity
@@ -187,7 +187,7 @@ export default function SpinControls() {
                   onClick={handleSoundToggle}
                   className="font-orbitron text-xs text-red-400 hover:text-red-300 tracking-wider transition-colors"
                 >
-                  MUTE
+                  {t.slot_mute}
                 </button>
               </motion.div>
             )}

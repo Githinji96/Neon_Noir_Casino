@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from '../i18n/useTranslation';
 
 interface GameCardProps {
   id: string;
@@ -15,6 +16,7 @@ const SLIDE_INTERVAL_MS = 3000;
 const FADE_MS           = 600;
 
 export default function GameCard({ title, thumbnail, thumbnails, badge, onClick }: GameCardProps) {
+  const t = useTranslation();
   const pool = thumbnails && thumbnails.length > 1 ? thumbnails : [thumbnail];
 
   // Index of the currently VISIBLE slide
@@ -129,6 +131,18 @@ export default function GameCard({ title, thumbnail, thumbnails, badge, onClick 
           {title}
         </p>
       </div>
+
+      {/* Play Now overlay — appears on hover */}
+      {hovered && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/50">
+          <span
+            className="font-orbitron text-xs font-bold tracking-widest text-black bg-yellow-400 px-3 py-1 rounded"
+            style={{ boxShadow: '0 0 8px #FFD700' }}
+          >
+            {t.lobby_play_now}
+          </span>
+        </div>
+      )}
 
       {/* Dot indicators — only shown on hover when pool > 1 */}
       {pool.length > 1 && hovered && (

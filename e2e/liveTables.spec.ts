@@ -1,10 +1,10 @@
-﻿import { test, expect } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
 import { LiveTablesPage } from './pages/LiveTablesPage';
 
 import { LiveGamePage } from './pages/LiveGamePage';
 
-import { waitForPageReady, waitForAnimation } from './helpers/waitHelpers';
+import { waitForPageReady, waitForAnimation, waitForAuthUI, ensureAuthAndWait } from './helpers/waitHelpers';
 
 import {
 
@@ -91,6 +91,11 @@ test.describe('Live Tables — Lobby (authenticated)', () => {
     await page.goto('/live-tables');
 
     await waitForPageReady(page);
+
+    // Wait for the authenticated navbar balance to appear - confirms auth state
+    // has settled and the page is fully rendered. Supabase Realtime keeps a
+    // persistent WebSocket open that prevents networkidle from ever firing cleanly.
+    await ensureAuthAndWait(page);
 
   });
 
@@ -344,6 +349,8 @@ test.describe('Blackjack — Game Room (authenticated)', () => {
 
     await waitForPageReady(page);
 
+
+    await ensureAuthAndWait(page);
     await joinTable(page, blackjackTestData.primaryTableId); // bj-2
 
     // Wait for the game room to fully render — betting panel must be present
@@ -598,6 +605,8 @@ test.describe('Roulette — Game Room (authenticated)', () => {
 
     await waitForPageReady(page);
 
+
+    await ensureAuthAndWait(page);
     await joinTable(page, rouletteTestData.primaryTableId); // rl-2
 
     await page.getByTestId('betting-panel').waitFor({ state: 'visible', timeout: 20_000 });
@@ -752,6 +761,8 @@ test.describe('Baccarat — Game Room (authenticated)', () => {
 
     await waitForPageReady(page);
 
+
+    await ensureAuthAndWait(page);
     await joinTable(page, baccaratTestData.primaryTableId); // bc-1
 
     await page.getByTestId('betting-panel').waitFor({ state: 'visible', timeout: 20_000 });
@@ -900,6 +911,8 @@ test.describe('Poker — Game Room (authenticated)', () => {
 
     await waitForPageReady(page);
 
+
+    await ensureAuthAndWait(page);
     // Use joinTableById to avoid CSS attribute selector issues with apostrophes
 
     await joinTable(page, pokerTestData.primaryTableId);
@@ -988,6 +1001,8 @@ test.describe('Live Tables — Navigation (authenticated)', () => {
 
     await waitForPageReady(page);
 
+
+    await ensureAuthAndWait(page);
   });
 
   test('joining Classic Blackjack navigates to game room', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { useTranslation } from '../i18n/useTranslation';
 
 interface JackpotCardProps {
   name: string;
@@ -75,6 +76,7 @@ export default function JackpotCard({
   state = 'ACTIVE',
   onSpinNow,
 }: JackpotCardProps) {
+  const t = useTranslation();
   const theme = TYPE_THEME[type] ?? DEFAULT_THEME;
   const formatted = amount.toLocaleString('en-US', {
     minimumFractionDigits: 2,
@@ -182,7 +184,7 @@ export default function JackpotCard({
               color: 'rgba(255,255,255,0.35)',
             }}
           >
-            Resetting…
+            {t.loading}
           </div>
         ) : (
           <motion.button
@@ -195,7 +197,7 @@ export default function JackpotCard({
               boxShadow: '0 0 14px rgba(255,215,0,0.45)',
             }}
           >
-            SPIN NOW
+            {t.jackpot_play_now}
           </motion.button>
         )}
       </div>

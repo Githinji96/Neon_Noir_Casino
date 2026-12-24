@@ -10,10 +10,21 @@ import AuthAlert from '../../components/auth/AuthAlert';
 import { signUpSchema, type SignUpFormData, normalizeKenyanPhone } from '../../services/authSchemas';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
+import { useTranslation } from '../../i18n/useTranslation';
+import type { Translations } from '../../i18n/translations';
+
+const ERROR_KEYS: Record<string, keyof Translations> = {
+  'User already registered':  'error_user_exists',
+  'Email not confirmed':      'error_email_not_confirmed',
+  'Invalid login credentials':'error_invalid_credentials',
+  'Network request failed':   'error_network',
+  'Failed to fetch':          'error_network',
+};
 
 export default function SignUpPage() {
   const navigate   = useNavigate();
   const { signUp } = useAuthStore();
+  const t          = useTranslation();
 
   const [serverError, setServerError] = useState('');
   const [success, setSuccess]         = useState(false);
@@ -57,7 +68,8 @@ export default function SignUpPage() {
 
     setLoading(false);
     if (err) {
-      setServerError(err);
+      const key = ERROR_KEYS[err] ?? 'error_generic';
+      setServerError(t[key]);
       return;
     }
 
@@ -113,7 +125,7 @@ export default function SignUpPage() {
   }
 
   return (
-    <AuthCard title="Create Account" subtitle="Join Neon Noir Casino — it's free">
+    <AuthCard title={t.auth_sign_up_title} subtitle={t.auth_sign_up_subtitle}>
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
 
         {serverError && <AuthAlert type="error" message={serverError} />}
@@ -121,14 +133,14 @@ export default function SignUpPage() {
         {/* First + Last name */}
         <div className="grid grid-cols-2 gap-3">
           <InputField
-            label="First Name"
+            label={t.auth_first_name}
             placeholder="John"
             icon="👤"
             error={errors.firstName?.message}
             {...register('firstName')}
           />
           <InputField
-            label="Last Name"
+            label={t.auth_last_name}
             placeholder="Doe"
             icon="👤"
             error={errors.lastName?.message}
@@ -147,7 +159,7 @@ export default function SignUpPage() {
 
         {/* Email */}
         <InputField
-          label="Email Address"
+          label={t.auth_email}
           type="email"
           placeholder="player@example.com"
           icon="✉️"
@@ -158,7 +170,7 @@ export default function SignUpPage() {
         {/* Phone — M-Pesa */}
         <div className="flex flex-col gap-1.5">
           <label className="font-orbitron text-xs text-gray-400 tracking-wider uppercase">
-            M-Pesa Number <span className="text-yellow-400">*</span>
+            {t.auth_phone} <span className="text-yellow-400">*</span>
           </label>
           <div className={`flex items-center rounded-xl overflow-hidden border transition-all bg-white/5
             ${errors.phone
@@ -205,7 +217,7 @@ export default function SignUpPage() {
 
         {/* Password */}
         <PasswordField
-          label="Password"
+          label={t.auth_password}
           placeholder="Min 8 chars, uppercase, number, symbol"
           error={errors.password?.message}
           showStrength
@@ -215,7 +227,7 @@ export default function SignUpPage() {
 
         {/* Confirm password */}
         <PasswordField
-          label="Confirm Password"
+          label={t.auth_confirm_password}
           placeholder="Repeat your password"
           error={errors.confirmPassword?.message}
           {...register('confirmPassword')}
@@ -262,14 +274,14 @@ export default function SignUpPage() {
 
         {/* Submit — disabled until all fields valid */}
         <AuthButton type="submit" loading={loading} disabled={!isValid || loading}>
-          CREATE ACCOUNT
+          {loading ? t.auth_creating_account : t.auth_sign_up_title}
         </AuthButton>
 
         <p className="text-center text-gray-500 text-xs">
-          Already have an account?{' '}
+          {t.auth_already_account}{' '}
           <Link to="/auth/login" className="font-semibold hover:opacity-80 transition-colors"
             style={{ color: '#FFD700' }}>
-            Sign In
+            {t.auth_sign_in}
           </Link>
         </p>
       </form>

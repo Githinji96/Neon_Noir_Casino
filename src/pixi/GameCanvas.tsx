@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
+import { useTranslation } from '../i18n/useTranslation';
 import { getSymbolsForGame, GAME_SYMBOLS } from '../config/symbols';
 import type { SymbolId } from '../config/symbols';
 
@@ -54,10 +55,14 @@ interface GameCanvasProps {
 }
 
 export default function GameCanvas({ gameId, animationSpeed = 'normal', onSpinComplete }: GameCanvasProps) {
+  const t          = useTranslation();
   const reels      = useGameStore((s) => s.reels);
   const isSpinning = useGameStore((s) => s.isSpinning);
   const winResults = useGameStore((s) => s.winResults);
   const turboMode  = useGameStore((s) => s.turboMode);
+  const balance    = useGameStore((s) => s.balance);
+  const bet        = useGameStore((s) => s.bet);
+  const freeSpinsRemaining = useGameStore((s) => s.freeSpinsRemaining);
 
   // Keep a ref to turboMode so the stop-timer effect (dep: [isSpinning])
   // always reads the current value — never a stale closure capture.
@@ -198,25 +203,92 @@ export default function GameCanvas({ gameId, animationSpeed = 'normal', onSpinCo
         }} />
 
         {/* Reel grid — 5 equal fluid columns */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${COLS}, ${cellSize}px)`,
-          columnGap: COL_GAP,
-        }}>
-          {Array.from({ length: COLS }, (_, col) => (
-            <ReelColumn
-              key={col}
-              gameId={gameId}
-              symbols={displayReels[col] ?? []}
-              spinning={spinningCols[col] ?? false}
-              turbo={turboMode}
-              animationSpeed={animationSpeed}
-              winRows={winRowsPerCol[col] ?? []}
-              hasAnyWin={hasWins}
-              cellSize={cellSize}
-              rowGap={ROW_GAP}
-            />
-          ))}
+        <div style={{ position: 'relative' }}>
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: `repeat(${COLS}, ${cellSize}px)`,
+            columnGap: COL_GAP,
+          }}>
+            {Array.from({ length: COLS }, (_, col) => (
+              <ReelColumn
+                key={col}
+                gameId={gameId}
+                symbols={displayReels[col] ?? []}
+                spinning={spinningCols[col] ?? false}
+                turbo={turboMode}
+                animationSpeed={animationSpeed}
+                winRows={winRowsPerCol[col] ?? []}
+                hasAnyWin={hasWins}
+                cellSize={cellSize}
+                rowGap={ROW_GAP}
+              />
+            ))}
+          </div>
+
+          {/* No-funds overlay — shown when balance is insufficient and no free spins */}
+          {balance < bet && freeSpinsRemaining === 0 && !isSpinning && (
+            <div style={{
+              position: 'absolute', inset: 0,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'rgba(8,8,16,0.75)',
+              borderRadius: 8,
+            }}>
+              <span style={{
+                fontFamily: 'Orbitron, sans-serif',
+                fontSize: 13,
+                fontWeight: 700,
+                letterSpacing: '0.12em',
+                color: '#ef4444',
+                textShadow: '0 0 8px rgba(239,68,68,0.6)',
+              }}>
+                {t.slot_no_funds}
+              </span>
+            </div>
+          )}
+
+          {/* Free-spins active badge — shown at the top of the reel panel */}
+          {freeSpinsRemaining > 0 && !isSpinning && (
+            <div style={{
+              position: 'absolute', top: 4, left: 0, right: 0,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              pointerEvents: 'none',
+            }}>
+              <span style={{
+                fontFamily: 'Orbitron, sans-serif',
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: '0.1em',
+                color: '#a78bfa',
+                background: 'rgba(0,0,0,0.6)',
+                padding: '2px 8px',
+                borderRadius: 4,
+                border: '1px solid rgba(167,139,250,0.4)',
+              }}>
+                {t.slot_free_spins}
+              </span>
+            </div>
+          )}
+
+          {/* Loading overlay — shown when balance has not yet hydrated (balance === 0 on mount) */}
+          {balance === 0 && freeSpinsRemaining === 0 && !isSpinning && (
+            <div style={{
+              position: 'absolute', inset: 0,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'rgba(8,8,16,0.6)',
+              borderRadius: 8,
+            }}>
+              <span style={{
+                fontFamily: 'Orbitron, sans-serif',
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: '0.12em',
+                color: '#fde047',
+                textShadow: '0 0 8px rgba(253,224,71,0.5)',
+              }}>
+                {t.loading}
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </div>

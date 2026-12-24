@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { JACKPOT_CONFIGS } from '../logic/jackpot/jackpotConfig';
 import { useJackpotStore } from '../store/jackpotStore';
+import { useTranslation } from '../i18n/useTranslation';
 
 interface PaytableModalProps {
   isOpen: boolean;
@@ -109,6 +110,7 @@ function SymbolCard({ emoji, name, payout5, payout4, payout3 }: typeof STANDARD_
 }
 
 export default function PaytableModal({ isOpen, onClose }: PaytableModalProps) {
+  const t = useTranslation();
   const [tab, setTab] = useState<'paytable' | 'jackpot'>('paytable');
   const jackpots = useJackpotStore((s) => s.jackpots);
 
@@ -152,7 +154,7 @@ export default function PaytableModal({ isOpen, onClose }: PaytableModalProps) {
                 className="font-orbitron text-2xl font-bold tracking-widest"
                 style={{ color: '#FFD700', textShadow: '0 0 20px rgba(255,215,0,0.5)' }}
               >
-                PAYTABLE & RULES
+                {t.slot_paytable_title}
               </h2>
               <div
                 className="mt-3 h-px w-full"
@@ -160,7 +162,7 @@ export default function PaytableModal({ isOpen, onClose }: PaytableModalProps) {
               />
               <button
                 onClick={onClose}
-                aria-label="Close"
+                aria-label={t.close}
                 className="absolute top-5 right-5 w-8 h-8 rounded-full flex items-center justify-center text-white/40 hover:text-white hover:bg-white/10 transition-all text-lg font-bold"
               >
                 ✕
@@ -233,7 +235,7 @@ export default function PaytableModal({ isOpen, onClose }: PaytableModalProps) {
               {/* ── STANDARD PAYOUTS ── */}
               <section>
                 <p className="font-orbitron text-xs text-white/40 tracking-widest uppercase mb-3">
-                  💰 Standard Payouts
+                  💰 {t.slot_paytable_symbol} / {t.slot_paytable_payout}
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
                   {STANDARD_SYMBOLS.map((sym) => (
@@ -378,7 +380,7 @@ export default function PaytableModal({ isOpen, onClose }: PaytableModalProps) {
                     boxShadow: '0 0 16px rgba(255,215,0,0.3)',
                   }}
                 >
-                  BACK TO GAME
+                  {t.close}
                 </motion.button>
               </div>
             </div>

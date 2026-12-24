@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Navbar from '../components/Navbar';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { useTranslation } from '../i18n/useTranslation';
 
 // ─── FAQ Data ─────────────────────────────────────────────────────────────────
 
@@ -358,6 +359,7 @@ function CategoryTab({
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function FAQPage() {
+  const t = useTranslation();
   usePageMeta(
     'FAQ — Neon Noir Casino',
     'Answers to common questions about accounts, deposits, withdrawals, games, and responsible gambling at Neon Noir Casino.',
@@ -419,12 +421,15 @@ export default function FAQPage() {
               className="font-orbitron font-black text-3xl sm:text-4xl tracking-widest mb-3"
               style={{ color: '#FFD700', textShadow: '0 0 30px rgba(255,215,0,0.4)' }}
             >
-              FREQUENTLY ASKED QUESTIONS
+              {t.legal_faq_title.toUpperCase()}
             </h1>
             <div
               className="h-px w-64 mx-auto mb-4"
               style={{ background: 'linear-gradient(90deg, transparent, #FFD700, transparent)' }}
             />
+            <p className="text-white/30 text-xs font-orbitron tracking-wider mb-3">
+              15 {t.legal_read_time}
+            </p>
             <p className="text-white/45 text-sm max-w-lg mx-auto leading-relaxed">
               Find answers to the most common questions about accounts, payments, games, and more.
               Can't find what you're looking for?{' '}

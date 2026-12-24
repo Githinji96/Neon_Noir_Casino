@@ -3,7 +3,8 @@ import { test, expect, type Page } from '@playwright/test';
 
 import {
     waitForPageReady,
-    waitForAuthUI
+    waitForAuthUI,
+    ensureAuthAndWait
 } from './helpers/waitHelpers';
 
 // ============================================================
@@ -118,11 +119,7 @@ async function openWithdrawModal(page: Page): Promise<void> {
  * Authentication failure is a test failure, not a skipped test.
  */
 async function verifyAuthenticatedSession(page: Page): Promise<void> {
-
-    // waitForAuthUI returns void and throws on timeout — that throw is the
-    // failure signal. Capturing the return value and comparing to true always
-    // fails because the return type is void (undefined).
-    await waitForAuthUI(page).catch(() => {
+    await ensureAuthAndWait(page).catch(() => {
         throw new Error(
             'Authentication must complete before testing deposit and withdrawal functionality'
         );
